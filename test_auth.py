@@ -6,6 +6,7 @@ os.environ["DATABASE_URL"] = "sqlite://"
 from index import app, db, User, generate_password_hash
 
 
+# Đăng nhập
 class LoginTest(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()

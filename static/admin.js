@@ -1,3 +1,4 @@
+// QTV
 // Dữ liệu minh họa theo bảng MockFlow ngày 03/12/2026.
 const members = [
   "Nguyễn An",
@@ -40,10 +41,12 @@ const moves = [
   i === 5 ? "Ngừng sử dụng" : "Đang sử dụng",
 ]);
 const pages = {
+  // Tổng quan
   home: [
     "Tổng quan",
     "Chào mừng trở lại! Theo dõi tình hình phòng tập của bạn.",
   ],
+  // Hội viên
   members: [
     "Danh sách hội viên",
     "Tìm, lọc và quản lý thông tin hội viên.",
@@ -58,6 +61,7 @@ const pages = {
     members,
     [3, 5],
   ],
+  // HLV
   trainers: [
     "Huấn luyện viên",
     "Danh sách huấn luyện viên.",
@@ -67,7 +71,9 @@ const pages = {
       ["HLV_02", "Thanh Mai"],
     ],
   ],
+  // Lễ tân
   staff: ["Lễ tân", "Danh sách nhân viên lễ tân.", ["Mã NV", "Họ và tên"], []],
+  // Gói tập
   plans: [
     "Bảng giá gói tập",
     "Cập nhật giá cho bốn gói tập theo thời hạn.",
@@ -75,6 +81,7 @@ const pages = {
     plans,
     [2, 5],
   ],
+  // Bài tập
   moves: [
     "Danh sách bài tập",
     "Quản lý danh mục bài tập dùng để lập kế hoạch tập luyện.",
@@ -82,7 +89,9 @@ const pages = {
     moves,
     [2, 4],
   ],
+  // Thống kê
   stats: ["Thống kê", "Doanh thu trong 7 ngày gần nhất."],
+  // Lịch tập
   schedule: [
     "Lịch tập hôm nay",
     "Các buổi tập minh họa.",
@@ -108,6 +117,7 @@ $("#theme").onclick = () =>
   (localStorage.theme = document.body.classList.toggle("dark")
     ? "dark"
     : "light");
+// Bảng dữ liệu
 function table(parent, headers, rows, edit = false) {
   const box = document.createElement("div");
   box.className = "scroll";
@@ -140,6 +150,7 @@ function table(parent, headers, rows, edit = false) {
     cell.textContent = "Không có dữ liệu phù hợp.";
   }
 }
+// Chỉnh sửa
 function editRow(row, action) {
   const dialog = $("#editor"),
     fields = $("#editor form div");
@@ -194,6 +205,7 @@ function editRow(row, action) {
   };
   dialog.showModal();
 }
+// Doanh thu
 function chart() {
   const values = [5, 7, 6, 8, 12, 16, 20];
   content.insertAdjacentHTML(
@@ -214,6 +226,7 @@ function chart() {
       "</div>",
   );
 }
+// Hiển thị
 function render() {
   key = location.hash.slice(1);
   if (!Object.hasOwn(pages, key)) key = "home";
@@ -286,6 +299,7 @@ function render() {
   }
   filterRows();
 }
+// Bộ lọc
 function filterRows() {
   const rows = page[3].filter(
     (r) =>

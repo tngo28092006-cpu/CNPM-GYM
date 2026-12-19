@@ -1,3 +1,4 @@
+// Dùng chung
 const $ = (selector) => document.querySelector(selector);
 const paths = {
   weight: "M2 10v4m3-7v10m3-12v14m0-7h8m0-7v14m3-12v10m3-7v4",
@@ -31,6 +32,7 @@ document.querySelectorAll("[data-tip]").forEach(
       $("#info").showModal();
     }),
 );
+// Đăng nhập
 if ($("#eye"))
   $("#eye").onclick = () => {
     const field = $("[name=password]");
@@ -39,3 +41,11 @@ if ($("#eye"))
       field.type === "password" ? "Hiện mật khẩu" : "Ẩn mật khẩu";
     $("#eye").classList.toggle("on");
   };
+
+// Lễ tân
+
+// Thu ngân
+
+// Hội viên
+
+// HLV

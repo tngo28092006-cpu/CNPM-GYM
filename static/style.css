@@ -1,3 +1,4 @@
+/* Dùng chung */
 * {
   box-sizing: border-box;
 }
@@ -85,6 +86,7 @@ input:not([type="checkbox"]) {
 .search:focus-within {
   outline: 2px solid #2679f2;
 }
+/* Đăng nhập */
 .login {
   min-height: max(660px, calc(100svh - 108px));
   display: grid;
@@ -256,6 +258,7 @@ footer .row {
   color: #121c28;
   font-weight: bold;
 }
+/* Hộp thoại */
 dialog {
   background: var(--panel);
   color: inherit;
@@ -277,6 +280,7 @@ dialog input {
 td button + button {
   color: #cf283c;
 }
+/* QTV */
 .layout {
   display: grid;
   grid-template-columns: 216px minmax(0, 1fr);
@@ -493,6 +497,7 @@ select {
   .layout {
     display: block;
   }
+  /* Đăng nhập */
   .photo {
     clip-path: none;
     width: 100%;
@@ -529,6 +534,7 @@ select {
     gap: 0;
     font-size: 11px;
   }
+  /* QTV */
   aside {
     display: none;
     position: fixed;
@@ -582,6 +588,7 @@ select {
   }
 }
 @media (min-width: 801px) {
+  /* Đăng nhập */
   body:has(> .login) {
     display: flex;
     flex-direction: column;
@@ -653,3 +660,11 @@ select {
     margin-bottom: 5px;
   }
 }
+
+/* Lễ tân */
+
+/* Thu ngân */
+
+/* Hội viên */
+
+/* HLV */

@@ -9,6 +9,7 @@ from werkzeug.security import generate_password_hash
 import dao
 from models import db, User
 
+# Cấu hình
 load_dotenv()
 app = Flask(__name__)
 app.config.update(
@@ -25,6 +26,7 @@ login.login_message = None
 login.user_loader(dao.get_user_by_id)
 
 
+# QTV
 @app.cli.command("init-admin")
 @click.option("--email", prompt="Email")
 @click.option("--phone", prompt="Số điện thoại")
@@ -43,6 +45,7 @@ def init_admin(email, phone, password):
     click.echo("Đã tạo quản trị viên.")
 
 
+# Đăng nhập
 @app.route("/login", methods=["GET", "POST"])
 @app.route("/", methods=["GET", "POST"])
 def login_view():
@@ -59,6 +62,7 @@ def login_view():
     return render_template("login.html", error=error)
 
 
+# QTV
 @app.get("/admin")
 @login_required
 def admin():
@@ -67,6 +71,7 @@ def admin():
     return render_template("admin.html")
 
 
+# Đăng xuất
 @app.post("/logout")
 @login_required
 def logout():
@@ -74,6 +79,15 @@ def logout():
     return redirect(url_for("login_view"))
 
 
+# Lễ tân
+
+# Thu ngân
+
+# Hội viên
+
+# HLV
+
+# Khởi chạy
 if __name__ == "__main__":
     with app.app_context():
         db.create_all()
