@@ -7,7 +7,7 @@ from flask_login import LoginManager, current_user, login_required, login_user, 
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import generate_password_hash
 import dao
-from models import db, User
+from models import db, User, UserRole
 
 # Cấu hình
 load_dotenv()
@@ -39,7 +39,7 @@ def init_admin(email, phone, password):
     db.create_all()
     if User.query.filter((User.email == email) | (User.phone == phone)).first():
         raise click.ClickException("Email hoặc số điện thoại đã tồn tại.")
-    db.session.add(User(email=email, phone=phone, role="admin",
+    db.session.add(User(email=email, phone=phone, role=UserRole.ADMIN,
                         password_hash=generate_password_hash(password)))
     db.session.commit()
     click.echo("Đã tạo quản trị viên.")
@@ -54,7 +54,7 @@ def login_view():
     error = None
     if request.method == "POST":
         user = dao.auth_user(request.form.get("username", ""), request.form.get("password", ""))
-        if user and user.role == "admin":
+        if user and user.role == UserRole.ADMIN:
             session.clear()
             login_user(user, remember="remember" in request.form)
             return redirect(url_for("admin"))
@@ -66,7 +66,7 @@ def login_view():
 @app.get("/admin")
 @login_required
 def admin():
-    if current_user.role != "admin":
+    if current_user.role != UserRole.ADMIN:
         abort(403)
     return render_template("admin.html")
 

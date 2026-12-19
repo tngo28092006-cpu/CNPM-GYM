@@ -4,6 +4,8 @@ import unittest
 
 os.environ["DATABASE_URL"] = "sqlite://"
 from index import app, db, User, generate_password_hash
+from models import UserRole
+from sqlalchemy.exc import StatementError
 
 
 # Đăng nhập
@@ -12,8 +14,8 @@ class LoginTest(unittest.TestCase):
         self.client = app.test_client()
         with app.app_context():
             db.create_all()
-            for i, role in enumerate(["admin", "member"]):
-                db.session.add(User(email=role+"@example.org", phone="090000000"+str(i),
+            for i, role in enumerate(UserRole):
+                db.session.add(User(email=role.value+"@example.org", phone="090000000"+str(i),
                                     password_hash=generate_password_hash("example123"), role=role))
             db.session.commit()
 
@@ -40,6 +42,21 @@ class LoginTest(unittest.TestCase):
             self.assertEqual(self.client.get("/admin").status_code, 302)
 
     def test_rejected(self):
-        self.assertIn('role="alert"', self.login("member@example.org").text)
+        for role in UserRole:
+            if role != UserRole.ADMIN:
+                self.assertIn('role="alert"', self.login(role.value+"@example.org").text)
         self.assertIn('role="alert"', self.login("admin@example.org", "wrong").text)
         self.assertEqual(self.client.get("/admin").status_code, 302)
+
+    def test_role_mapping(self):
+        with app.app_context():
+            user = User(email="new@example.org", phone="0123456789", password_hash="unused")
+            db.session.add(user)
+            db.session.commit()
+            self.assertIs(user.role, UserRole.MEMBER)
+            stored = db.session.execute(db.text("SELECT role FROM gym_users")).scalars()
+            self.assertEqual(set(stored), {role.value for role in UserRole})
+            user.role = "adimn"
+            with self.assertRaises(StatementError):
+                db.session.flush()
+            db.session.rollback()
