@@ -581,3 +581,75 @@ select {
     font-size: 10px;
   }
 }
+@media (min-width: 801px) {
+  body:has(> .login) {
+    display: flex;
+    flex-direction: column;
+    min-height: 100svh;
+  }
+  .login {
+    min-height: 0;
+    flex: 1;
+    grid-template-columns: 54% 46%;
+  }
+  .photo {
+    position: relative;
+    isolation: isolate;
+    background: #020613;
+    width: 108%;
+    padding: 4vh 0 0 6vw;
+    clip-path: ellipse(96% 137% at 0 0);
+  }
+  .photo:before {
+    content: "";
+    position: absolute;
+    inset: 21% 0 0;
+    z-index: -1;
+    background: url(gym.webp) center 52% / cover;
+    mask-image: linear-gradient(transparent, #000 26%);
+  }
+  .logo {
+    font-size: min(5vw, 8vh);
+  }
+  .photo small {
+    font-size: min(1.25vw, 2.1vh);
+  }
+  .photo h2 {
+    font-size: min(3.4vw, 5vh);
+    margin-top: 2.2vh;
+  }
+  .photo h2:before {
+    margin-bottom: 2vh;
+  }
+  .signin {
+    width: min(100%, 640px);
+    justify-self: center;
+    padding: 3vh 3vw 7vh;
+  }
+  .signin h1 {
+    font-size: min(3.45vw, 5.8vh, 46px);
+  }
+  .signin h2 {
+    font-size: min(1.8vw, 3vh, 24px);
+  }
+  .field {
+    height: clamp(48px, 8.6vh, 78px);
+    margin: 2.5vh 0 1vh;
+  }
+  .primary {
+    height: clamp(44px, 7vh, 58px);
+  }
+  .primary:not(.new) {
+    margin-top: 2vh;
+  }
+  .login:after {
+    bottom: -28%;
+  }
+  footer {
+    padding: 6px 2%;
+  }
+  footer .row {
+    padding: 0 0 5px;
+    margin-bottom: 5px;
+  }
+}
