@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Quản trị viên{% endblock %}
+{% block body %}
+<div class="layout">
+<aside><b class="brand"><i data-icon="weight"></i>NPTGym</b>
+<nav>
+{% for key,label,icon in [('home','Tổng quan','grid'),('members','Hội viên','user'),('trainers','Huấn luyện viên','user'),('staff','Lễ tân','user'),('plans','Gói tập','card'),('stats','Thống kê','chart'),('moves','Bài tập','weight')] %}
+<a href="#{{ key }}"><i data-icon="{{ icon }}"></i>{{ label }}</a>
+{% endfor %}
+</nav>
+<form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button><i data-icon="out"></i>Đăng xuất</button></form>
+</aside>
+<section class="workspace">
+<header>
+<button id="menu" aria-label="Menu" data-icon="menu"></button>
+<label class="search"><i data-icon="search"></i><input type="search" placeholder="Tìm kiếm..." aria-label="Tìm kiếm"></label>
+<button id="theme" aria-label="Đổi giao diện" data-icon="moon"></button>
+<button data-icon="bell" aria-label="Thông báo" data-tip="Bạn chưa có thông báo mới."></button>
+<button class="profile" data-tip="{{ current_user.email }}"><b>A</b><span>Admin<small>Quản trị viên</small></span></button>
+</header>
+<main class="dash">
+<div id="crumb"></div>
+<div class="row heading"><div><h1></h1><small id="subtitle"></small></div><small>03/12/2026 · Dữ liệu mẫu</small></div>
+<div id="content"></div>
+</main></section></div>
+<dialog id="editor"><form><h2></h2><div></div><div class="row"><button type="button" onclick="this.form.closest('dialog').close()">Hủy</button><button class="save">Lưu</button></div></form></dialog>
+<script defer src="/static/admin.js"></script>
+{% endblock %}
