@@ -43,3 +43,34 @@ class User(UserMixin, db.Model):
 # Hội viên
 
 # HLV
+
+
+# Hội viên
+class Member(db.Model):
+    __tablename__ = "gym_members"
+    code = db.Column(db.String(32), primary_key=True)
+    name = db.Column(db.String(80), nullable=False)
+    phone = db.Column(db.String(15), unique=True, nullable=False)
+    months = db.Column(db.Integer, nullable=False)
+    registered = db.Column(db.Date, nullable=False)
+    sessions = db.relationship("Workout", cascade="all, delete-orphan")
+
+
+# Lịch tập
+class Workout(db.Model):
+    __tablename__ = "gym_workouts"
+    id = db.Column(db.Integer, primary_key=True)
+    member_code = db.Column(db.ForeignKey("gym_members.code"), nullable=False)
+    trainer = db.Column(db.String(80), nullable=False)
+    day = db.Column(db.Date, nullable=False, index=True)
+    starts = db.Column(db.Time, nullable=False)
+    status = db.Column(db.String(32), nullable=False)
+
+
+# Thu ngân
+class Payment(db.Model):
+    __tablename__ = "gym_payments"
+    id = db.Column(db.Integer, primary_key=True)
+    paid_on = db.Column(db.Date, nullable=False, index=True)
+    amount = db.Column(db.BigInteger, nullable=False)
+    member_code = db.Column(db.String(32))

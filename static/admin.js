@@ -1,23 +1,5 @@
 // QTV
-// Dữ liệu minh họa theo bảng MockFlow ngày 03/12/2026.
-const members = [
-  "Nguyễn An",
-  "Trần Bình",
-  "Lê Chi",
-  "Phạm Duy",
-  "Võ Hà",
-  "Đỗ Khánh",
-  "Bùi Linh",
-  "Đặng Minh",
-].map((name, i) => [
-  "HV_" + (248 - i),
-  name,
-  "0900 000 " + (248 - i),
-  [3, 6, 1, 1, 12, 3, 6, 1][i] + " tháng",
-  ["03/12", "02/12", "01/12", "02/11", "28/11", "27/08", "25/11", "24/11"][i] +
-    "/2026",
-  [3, 5].includes(i) ? "Hết hạn" : "Hoạt động",
-]);
+let summary;
 const plans = ["Cơ bản", "Tiêu chuẩn", "Nâng cao", "Cả năm"].map((name, i) => [
   "GT_0" + (i + 1),
   name,
@@ -58,7 +40,7 @@ const pages = {
       "Ngày đăng ký",
       "Trạng thái",
     ],
-    members,
+    [],
     [3, 5],
   ],
   // HLV
@@ -94,13 +76,9 @@ const pages = {
   // Lịch tập
   schedule: [
     "Lịch tập hôm nay",
-    "Các buổi tập minh họa.",
+    "Các buổi tập trong ngày.",
     ["Giờ", "Hội viên", "Huấn luyện viên", "Trạng thái"],
-    [
-      ["08:00", "Nguyễn An", "Minh Khang", "Hoàn thành"],
-      ["14:30", "Trần Bình", "Thanh Mai", "Đã xác nhận"],
-      ["18:00", "Lê Chi", "Minh Khang", "Đã xác nhận"],
-    ],
+    [],
   ],
 };
 const content = $("#content"),
@@ -156,15 +134,37 @@ function editRow(row, action) {
     fields = $("#editor form div");
   $("#editor h2").textContent = action;
   fields.replaceChildren();
+  const member = key === "members";
   const data = row ? [...row] : page[2].map(() => "");
+  if (member && !row) {
+    data[3] = "1 tháng";
+    data[4] = summary.today;
+  }
   if (action === "Xóa")
-    fields.textContent = "Bạn chắc chắn muốn xóa " + row[1] + "?";
+    fields.textContent =
+      "Bạn chắc chắn muốn xóa " +
+      row[1] +
+      (member
+        ? " và lịch tập liên quan? Các khoản đã thu sẽ được giữ lại."
+        : "?");
   else
     page[2].forEach((name, i) => {
-      if (key === "plans" && i !== 3) return;
+      if ((key === "plans" && i !== 3) || (member && i === 5)) return;
+      if (member && i === 3) {
+        const label = document.createElement("label"),
+          select = document.createElement("select");
+        label.textContent = name + " ";
+        for (const plan of plans) select.add(new Option(plan[2], plan[2]));
+        select.value = data[i];
+        select.onchange = () => (data[i] = select.value);
+        label.append(select);
+        fields.append(label);
+        return;
+      }
       const label = document.createElement("label"),
         input = document.createElement("input");
-      label.textContent = name;
+      label.textContent =
+        member && i === 4 ? "Ngày đăng ký (dd/mm/yyyy)" : name;
       input.required = true;
       input.maxLength = 80;
       input.value = data[i];
@@ -185,12 +185,48 @@ function editRow(row, action) {
       fields.append(label);
     });
   $("#editor .save").textContent = action === "Xóa" ? "Xóa" : "Lưu";
-  $("#editor form").onsubmit = (e) => {
+  const errorBox = document.createElement("p");
+  errorBox.setAttribute("role", "alert");
+  fields.append(errorBox);
+  const save = $("#editor .save");
+  $("#editor form").onsubmit = async (e) => {
     e.preventDefault();
     if (!row && page[3].some((r) => r[0] === data[0])) {
       const first = fields.querySelector("input");
       first.setCustomValidity("Mã đã tồn tại");
       first.reportValidity();
+      return;
+    }
+    if (member) {
+      if (save.disabled) return;
+      save.disabled = true;
+      try {
+        const [code, name, phone, plan, registered] = data;
+        const response = await fetch("/admin/members", {
+          method: "POST",
+          body: new URLSearchParams({
+            csrf_token: $('[name="csrf_token"]').value,
+            action: action === "Xóa" ? "delete" : row ? "update" : "create",
+            code,
+            name,
+            phone,
+            months: parseInt(plan),
+            registered,
+          }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result.ok) {
+          errorBox.textContent = result.error || "Không thể lưu.";
+          return;
+        }
+        dialog.close();
+        await refresh();
+      } catch {
+        errorBox.textContent =
+          "Không xác nhận được kết quả. Tải lại trang để kiểm tra.";
+      } finally {
+        save.disabled = false;
+      }
       return;
     }
     if (row)
@@ -207,24 +243,45 @@ function editRow(row, action) {
 }
 // Doanh thu
 function chart() {
-  const values = [5, 7, 6, 8, 12, 16, 20];
+  const values = summary.week.map(([, amount]) => amount / 1000000);
+  const step = Math.max(1, Math.ceil(Math.max(...values) / 3));
   content.insertAdjacentHTML(
     "beforeend",
-    '<h3>Doanh thu 7 ngày (triệu ₫)</h3><div class="chart"><div class="axis">30<br>20<br>10<br>0</div>' +
-      values
-        .map(
-          (n, i) =>
-            '<div title="' +
-            n +
-            ' triệu ₫" style="height:' +
-            (n / 30) * 100 +
-            '%"><small>' +
-            ["27/11", "28/11", "29/11", "30/11", "01/12", "02/12", "03/12"][i] +
-            "</small></div>",
-        )
-        .join("") +
-      "</div>",
+    `<h3>Doanh thu 7 ngày (triệu ₫)</h3>
+    <div class="chart"><div class="axis">${3 * step}<br>${2 * step}<br>${step}<br>0</div>
+    ${values.map((n, i) => `<div title="${n.toLocaleString("vi-VN")} triệu ₫" style="height:${(n / (3 * step)) * 100}%"><small>${summary.week[i][0]}</small></div>`).join("")}</div>`,
   );
+  if (key === "stats") {
+    content.insertAdjacentHTML("beforeend", "<h3>Khoản thu theo ngày</h3>");
+    table(
+      content,
+      ["Ngày", "Đã thu"],
+      summary.week.map(([date, n]) => [date, n.toLocaleString("vi-VN") + " ₫"]),
+    );
+  }
+}
+let version = 0;
+async function refresh() {
+  const requestId = ++version;
+  try {
+    const res = await fetch("/admin/data", { cache: "no-store" });
+    if (res.redirected) {
+      location.href = "/login";
+      return;
+    }
+    if (!res.ok) throw Error();
+    const data = await res.json();
+    if (requestId !== version) return;
+    summary = data;
+    pages.members[3] = data.members;
+    pages.schedule[3] = data.schedule;
+    $("#today").textContent = data.today;
+    render();
+  } catch {
+    if (requestId === version)
+      content.textContent =
+        "Không tải được dữ liệu. Kiểm tra kết nối và khởi tạo bảng bằng python -m flask --app index init-db.";
+  }
 }
 // Hiển thị
 function render() {
@@ -246,10 +303,18 @@ function render() {
   content.replaceChildren();
   if (key === "home") {
     const cards = [
-      ["Tổng hội viên", "248", "Tất cả hội viên"],
-      ["Đang hoạt động", "196", "Gói tập còn hạn"],
-      ["Lịch tập hôm nay", "12", "Buổi tập đã lên lịch"],
-      ["Doanh thu tháng", "48.500.000₫", "Tháng 12/2026"],
+      ["Tổng hội viên", summary.members.length, "Tất cả hội viên"],
+      [
+        "Đang hoạt động",
+        summary.members.filter((r) => r[5] === "Hoạt động").length,
+        "Gói tập còn hạn",
+      ],
+      ["Lịch tập hôm nay", summary.schedule.length, "Buổi tập đã lên lịch"],
+      [
+        "Doanh thu tháng",
+        summary.month.toLocaleString("vi-VN") + "₫",
+        "Tháng " + summary.today.slice(3),
+      ],
     ];
     content.innerHTML =
       '<div class="cards">' +
@@ -304,14 +369,15 @@ function filterRows() {
   const rows = page[3].filter(
     (r) =>
       r.join(" ").toLowerCase().includes(search.value.trim().toLowerCase()) &&
-      [...document.querySelectorAll("select")].every(
+      [...document.querySelectorAll(".filters select")].every(
         (s) => !s.value || r[s.dataset.col] === s.value,
       ),
   );
   $("#results").replaceChildren();
   table($("#results"), page[2], rows.slice(offset, offset + 8), !!page[4]);
-  $("#pager").textContent = rows.length + " kết quả mẫu";
+  $("#pager").textContent = rows.length + " kết quả";
   for (let i = 0; i < rows.length; i += 8) {
+    if (i !== 0 && i + 8 < rows.length && Math.abs(i - offset) > 16) continue;
     const btn = document.createElement("button");
     btn.textContent = i / 8 + 1;
     btn.disabled = i === offset;
@@ -324,11 +390,22 @@ function filterRows() {
 }
 search.oninput = () => {
   offset = 0;
-  if (!page[2]) location.hash = "members";
+  if (!page || !page[2]) location.hash = "members";
   else filterRows();
 };
 window.onhashchange = () => {
   if (document.activeElement !== search) search.value = "";
-  render();
+  refresh();
 };
-render();
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) refresh();
+});
+document.addEventListener("visibilitychange", () => {
+  if (
+    !document.hidden &&
+    !$("#editor").open &&
+    ["home", "stats", "schedule", "members"].includes(key)
+  )
+    refresh();
+});
+refresh();

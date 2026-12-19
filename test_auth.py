@@ -60,3 +60,39 @@ class LoginTest(unittest.TestCase):
             with self.assertRaises(StatementError):
                 db.session.flush()
             db.session.rollback()
+
+    # Tổng quan
+    def test_dashboard(self):
+        import dao
+        self.assertEqual(self.client.get("/admin/data").status_code, 302)
+        self.login("admin@example.org")
+        token = self.token("/admin")
+
+        def change(action, code, **fields):
+            return self.client.post("/admin/members", data=dict(
+                csrf_token=token, action=action, code=code, **fields))
+
+        def data():
+            return self.client.get("/admin/data").get_json()
+
+        self.assertEqual(data()["members"], [])
+        with app.app_context():
+            dao.seed_demo()
+            with self.assertRaises(ValueError):
+                dao.seed_demo()
+        before = data()
+        self.assertEqual(len(before["members"]), 248)
+        self.assertEqual(change("delete", "HV_248").status_code, 200)
+        after = data()
+        self.assertEqual(len(after["members"]), 247)
+        self.assertEqual(len(after["schedule"]), 11)
+        self.assertEqual(after["month"], before["month"])
+        self.assertEqual(after["week"], before["week"])
+        self.assertEqual(change("delete", "HV_248").status_code, 404)
+        fields = dict(name="Test", phone="0988888888", months=1, registered=after["today"])
+        self.assertEqual(change("create", "HV_249", **fields).status_code, 200)
+        self.assertEqual(change("create", "HV_250", **fields).status_code, 409)
+        self.assertEqual(sum(r[5] == "Hoạt động" for r in data()["members"]), 196)
+        fields["registered"] = "01/01/2000"
+        self.assertEqual(change("update", "HV_249", **fields).status_code, 200)
+        self.assertEqual(sum(r[5] == "Hoạt động" for r in data()["members"]), 195)

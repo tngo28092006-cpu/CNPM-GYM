@@ -33,11 +33,18 @@ Nhập email, số điện thoại, mật khẩu từ 8 ký tự và xác nhận
 ## Phạm vi
 
 - Xác thực, phân quyền admin và đăng xuất dùng dữ liệu thật trong bảng gym_users.
-- Dashboard là ảnh chụp số liệu minh họa ngày 03/12/2026. Bảng chỉ chứa một số bản ghi mẫu. Tìm kiếm, lọc, thêm/sửa/xóa hội viên và bài tập, sửa giá chạy trong bộ nhớ trình duyệt. Tải lại trang sẽ khôi phục mẫu. Các số tổng hợp không tính lại theo bảng.
-- Đăng ký, khôi phục mật khẩu và thông báo chỉ có hộp thoại. Lịch, huấn luyện viên, lễ tân và thống kê là bản xem trước.
+- Hội viên và Tổng quan dùng chung gym_members. Hồ sơ hội viên tách biệt với tài khoản đăng nhập gym_users. Trạng thái hoạt động tính từ ngày đăng ký đến trước ngày hết hạn theo tháng lịch, theo giờ Việt Nam.
+- Lịch hôm nay lấy từ gym_workouts, bỏ qua lịch đã hủy. Xóa hội viên xóa các lịch liên quan và giữ lại khoản thu. Doanh thu tháng và biểu đồ 7 ngày cộng gym_payments theo ngày đã thu. Thêm hội viên chưa phát sinh thanh toán.
+- Giao diện nhập khoản thu và xếp lịch chưa có. Bài tập và giá vẫn là dữ liệu mẫu trong trình duyệt. Đăng ký và khôi phục mật khẩu mới có hộp thoại.
 - Chạy kiểm thử bằng `python -m unittest`.
 
-## Giao diện
+### Cập nhật dự án cũ
+
+Chạy `python -m flask --app index init-db` để tạo bảng còn thiếu. Chạy `python index.py` cũng tự tạo bảng. Bản cũ chỉ hiển thị số mẫu, nên CSDL mới ban đầu có 0 hồ sơ hội viên.
+
+Để thử trên CSDL thử nghiệm, chạy `python -m flask --app index seed-demo` một lần. Lệnh ghi 248 hồ sơ mẫu, 12 lịch tập và 7 khoản thu vào CSDL đang cấu hình, từ chối nếu một trong ba bảng đã có dữ liệu. Không dùng trên CSDL thật. Dữ liệu thay đổi theo ngày. Ngay sau khi tạo mẫu, xóa HV_248 rồi mở Tổng quan để kiểm tra tổng giảm còn 247.
+
+## Giao diện minh họa ban đầu
 
 ![Đăng nhập](docs/login.webp)
 
