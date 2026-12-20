@@ -668,3 +668,9 @@ select {
 /* Hội viên */
 
 /* HLV */
+
+/* QTV */
+.editor label {display:block;margin-bottom:10px}
+.editor select {display:block;width:100%}
+#pager a {padding:6px}
+.search button {padding:0}

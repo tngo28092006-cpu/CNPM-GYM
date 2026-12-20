@@ -96,3 +96,19 @@ class LoginTest(unittest.TestCase):
         fields["registered"] = "01/01/2000"
         self.assertEqual(change("update", "HV_249", **fields).status_code, 200)
         self.assertEqual(sum(r[5] == "Hoạt động" for r in data()["members"]), 195)
+
+    # Jinja2
+    def test_admin_html(self):
+        import dao
+        self.login("admin@example.org")
+        with app.app_context():
+            dao.seed_demo()
+        home = self.client.get("/admin").text
+        self.assertIn("<b>248</b>", home)
+        self.assertIn("<b>196</b>", home)
+        self.assertIn("Nguyễn An", home)
+        listing = self.client.get("/admin?section=members&q=HV_248").text
+        self.assertIn("1 kết quả", listing)
+        self.assertNotIn("HV_247", listing)
+        for section in ("plans", "stats", "moves", "trainers", "staff", "schedule"):
+            self.assertEqual(self.client.get("/admin?section=" + section).status_code, 200)

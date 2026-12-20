@@ -1,0 +1,19 @@
+{# Doanh thu #}
+<h3>Doanh thu 7 ngày (triệu ₫)</h3>
+<div class="chart">
+  <div class="axis">{{ step*3 }}<br>{{ step*2 }}<br>{{ step }}<br>0</div>
+  {% for day, amount in data.week %}
+    <div title="{{ money(amount) }}" style="height:{{ amount * 100 / (step * 3000000) }}%"><small>{{ day }}</small></div>
+  {% endfor %}
+</div>
+{% if section == 'stats' %}
+<h3>Khoản thu theo ngày</h3>
+<div class="scroll"><table>
+  <thead><tr><th>Ngày</th><th>Đã thu</th></tr></thead>
+  <tbody>
+  {% for day, amount in data.week %}
+    <tr><td>{{ day }}</td><td>{{ money(amount) }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}

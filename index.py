@@ -9,6 +9,7 @@ from flask_login import LoginManager, current_user, login_required, login_user, 
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import generate_password_hash
 import dao
+import admin_views
 from models import db, User, UserRole, Member
 
 # Cấu hình
@@ -70,7 +71,15 @@ def login_view():
 def admin():
     if current_user.role != UserRole.ADMIN:
         abort(403)
-    return render_template("admin.html")
+    return admin_views.admin_page(), 200, {"Cache-Control": "no-store"}
+
+
+@app.post("/admin/sample/<section>")
+@login_required
+def change_sample(section):
+    if current_user.role != UserRole.ADMIN:
+        abort(403)
+    return admin_views.change_sample(section)
 
 
 @app.cli.command("init-db")

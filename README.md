@@ -35,7 +35,7 @@ Nhập email, số điện thoại, mật khẩu từ 8 ký tự và xác nhận
 - Xác thực, phân quyền admin và đăng xuất dùng dữ liệu thật trong bảng gym_users.
 - Hội viên và Tổng quan dùng chung gym_members. Hồ sơ hội viên tách biệt với tài khoản đăng nhập gym_users. Trạng thái hoạt động tính từ ngày đăng ký đến trước ngày hết hạn theo tháng lịch, theo giờ Việt Nam.
 - Lịch hôm nay lấy từ gym_workouts, bỏ qua lịch đã hủy. Xóa hội viên xóa các lịch liên quan và giữ lại khoản thu. Doanh thu tháng và biểu đồ 7 ngày cộng gym_payments theo ngày đã thu. Thêm hội viên chưa phát sinh thanh toán.
-- Giao diện nhập khoản thu và xếp lịch chưa có. Bài tập và giá vẫn là dữ liệu mẫu trong trình duyệt. Đăng ký và khôi phục mật khẩu mới có hộp thoại.
+- Giao diện nhập khoản thu và xếp lịch chưa có. Bài tập và giá vẫn là dữ liệu mẫu, thay đổi lưu trong phiên đăng nhập. Đăng ký và khôi phục mật khẩu mới có hộp thoại.
 - Chạy kiểm thử bằng `python -m unittest`.
 
 ### Cập nhật dự án cũ
@@ -49,3 +49,10 @@ Chạy `python -m flask --app index init-db` để tạo bảng còn thiếu. Ch
 ![Đăng nhập](docs/login.webp)
 
 ![Quản trị viên](docs/admin.webp)
+
+## Giao diện quản trị với Jinja2
+
+- index.py kiểm tra quyền trước khi gọi admin_views.admin_page(). Hàm này lấy dữ liệu từ dao.py, lọc, chia trang rồi truyền sang templates/admin.html.
+- templates/admin/home.html hiển thị thẻ tổng quan và bảng mới nhất. chart.html hiển thị doanh thu. list.html và editor.html hiển thị danh sách và biểu mẫu.
+- Ví dụ mở /admin?section=members, nhập mã hoặc tên rồi nhấn Enter để tìm. Các đường dẫn cũ như /admin#members vẫn được chuyển tiếp khi bật JavaScript.
+- static/js/admin.js xử lý menu, giao diện sáng tối, bộ lọc và hộp thoại gửi biểu mẫu. static/js/ui.js dùng chung cho các trang.

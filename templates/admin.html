@@ -5,8 +5,8 @@
 <div class="layout">
 <aside><b class="brand"><i data-icon="weight"></i>NPTGym</b>
 <nav>
-{% for key,label,icon in [('home','Tổng quan','grid'),('members','Hội viên','user'),('trainers','Huấn luyện viên','user'),('staff','Lễ tân','user'),('plans','Gói tập','card'),('stats','Thống kê','chart'),('moves','Bài tập','weight')] %}
-<a href="#{{ key }}"><i data-icon="{{ icon }}"></i>{{ label }}</a>
+{% for key, item in sections.items() if key != "schedule" %}
+<a href="{{ url_for('admin', section=key) }}" class="{{ 'active' if section == key }}"><i data-icon="{{ item[1] }}"></i>{{ item[0] }}</a>
 {% endfor %}
 </nav>
 <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button><i data-icon="out"></i>Đăng xuất</button></form>
@@ -14,16 +14,30 @@
 <section class="workspace">
 <header>
 <button id="menu" aria-label="Menu" data-icon="menu"></button>
-<label class="search"><i data-icon="search"></i><input type="search" placeholder="Tìm kiếm..." aria-label="Tìm kiếm"></label>
+<form class="search" id="search" method="get"><input type="hidden" name="section" value="{{ section if section in headers else 'members' }}"><button aria-label="Tìm kiếm" data-icon="search"></button><input type="search" name="q" value="{{ query }}" placeholder="Tìm kiếm..." aria-label="Tìm kiếm"></form>
 <button id="theme" aria-label="Đổi giao diện" data-icon="moon"></button>
 <button data-icon="bell" aria-label="Thông báo" data-tip="Bạn chưa có thông báo mới."></button>
 <button class="profile" data-tip="{{ current_user.email }}"><b>A</b><span>Admin<small>Quản trị viên</small></span></button>
 </header>
 <main class="dash">
-<div id="crumb"></div>
-<div class="row heading"><div><h1></h1><small id="subtitle"></small></div><small id="today"></small></div>
-<div id="content"></div>
+{% set label, icon, subtitle = sections[section] %}
+<div id="crumb">Quản trị › {{ label }}</div>
+<div class="row heading">
+  <div>
+    <h1><i data-icon="{{ icon }}"></i>{{ {"members":"Danh sách hội viên", "moves":"Danh sách bài tập", "plans":"Bảng giá gói tập"}.get(section, label) }}</h1>
+    <small id="subtitle">{{ subtitle }}</small>
+  </div>
+  <small id="today">{{ today }}</small>
+</div>
+<div id="content">
+  {% if section == "home" %}
+    {% include 'admin/home.html' %}
+  {% elif section == "stats" %}
+    {% include 'admin/chart.html' %}
+  {% else %}
+    {% include 'admin/list.html' %}
+  {% endif %}
+</div>
 </main></section></div>
-<dialog id="editor"><form><h2></h2><div></div><div class="row"><button type="button" onclick="this.form.closest('dialog').close()">Hủy</button><button class="save">Lưu</button></div></form></dialog>
-<script defer src="/static/admin.js"></script>
+<script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
 {% endblock %}

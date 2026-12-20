@@ -1,0 +1,44 @@
+{# Bộ lọc #}
+{% set editable = section in ('members','plans','moves') %}
+<div class="filters">
+  {% for i, values in filters.items() %}
+    <select form="search" name="f{{ i }}" aria-label="{{ headers[section][i] }}">
+      <option value="">Tất cả {{ headers[section][i]|lower }}</option>
+      {% for value in values %}
+        <option {% if params['f' ~ i] == value %}selected{% endif %}>{{ value }}</option>
+      {% endfor %}
+    </select>
+  {% endfor %}
+  {% if section in ('members','moves') %}
+    <button class="save" data-open="create">+ Thêm {{ 'hội viên' if section == 'members' else 'bài tập' }}</button>
+  {% endif %}
+</div>
+<div class="scroll"><table>
+  <thead><tr>
+    {% for title in headers[section] %}<th>{{ title }}</th>{% endfor %}
+    {% if editable %}<th>Thao tác</th>{% endif %}
+  </tr></thead>
+  <tbody>
+    {% for row in rows %}
+      <tr>
+        {% for value in row %}<td>{{ value }}</td>{% endfor %}
+        {% if editable %}
+        <td>
+          <button data-open="update{{ loop.index }}">{{ 'Sửa giá' if section == 'plans' else 'Sửa' }}</button>
+          {% if section != 'plans' %}<button data-open="delete{{ loop.index }}">Xóa</button>{% endif %}
+        </td>
+        {% endif %}
+      </tr>
+    {% else %}
+      <tr><td colspan="{{ headers[section]|length + editable }}">Không có dữ liệu phù hợp.</td></tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+<div class="row" id="pager">
+  {{ total }} kết quả
+  {% for n in range(1,pages+1) if n in (1,pages) or (page-n)|abs <= 2 %}
+    {% if n == page %}<button disabled>{{ n }}</button>
+    {% else %}<a href="{{ url_for('admin', section=section, q=query, page=n, **params) }}">{{ n }}</a>{% endif %}
+  {% endfor %}
+</div>
+{% if editable %}{% include 'admin/editor.html' %}{% endif %}

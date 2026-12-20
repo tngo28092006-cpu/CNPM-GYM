@@ -1,0 +1,25 @@
+{# Tổng quan #}
+<div class="cards">
+  <article>Tổng hội viên<b>{{ data.members|length }}</b>Tất cả hội viên</article>
+  <article>Đang hoạt động<b>{{ data.members|selectattr(5, 'equalto', 'Hoạt động')|list|length }}</b>Gói tập còn hạn</article>
+  <article>Lịch tập hôm nay<b>{{ data.schedule|length }}</b>Buổi tập đã lên lịch</article>
+  <article>Doanh thu tháng<b>{{ money(data.month) }}</b>Tháng {{ today[3:] }}</article>
+</div>
+<div class="tables">
+  {% for key, title, columns in [('members','Hội viên mới',[0,1,3,4]), ('schedule','Lịch tập hôm nay',[0,1,2,3])] %}
+  <section>
+    <div class="row"><h3>{{ title }}</h3><a href="{{ url_for('admin', section=key) }}">Xem tất cả</a></div>
+    <div class="scroll"><table>
+      <thead><tr>{% for i in columns %}<th>{{ headers[key][i] }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in data[key][:3] %}
+        <tr>{% for i in columns %}<td>{{ row[i] }}</td>{% endfor %}</tr>
+      {% else %}
+        <tr><td colspan="4">Chưa có dữ liệu.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endfor %}
+</div>
+{% include 'admin/chart.html' %}
