@@ -48,11 +48,13 @@ Chạy `python -m flask --app index init-db` để tạo bảng còn thiếu. Ch
 
 Để thử trên CSDL thử nghiệm, chạy `python -m flask --app index seed-demo` một lần. Lệnh ghi 248 hồ sơ mẫu, 12 lịch tập và 7 khoản thu vào CSDL đang cấu hình, từ chối nếu một trong ba bảng đã có dữ liệu. Không dùng trên CSDL thật. Dữ liệu thay đổi theo ngày. Ngay sau khi tạo mẫu, xóa HV_248 rồi mở Tổng quan để kiểm tra tổng giảm còn 247.
 
-## Giao diện minh họa ban đầu
+## Giao diện NPTGym
 
 ![Đăng nhập](docs/login.webp)
 
 ![Quản trị viên](docs/admin.webp)
+
+![Chế độ tối](docs/dark.webp)
 
 ## Giao diện quản trị với Jinja2
 

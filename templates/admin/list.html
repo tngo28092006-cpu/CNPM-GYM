@@ -14,10 +14,10 @@
     </select>
   {% endfor %}
   {% if section in roles or section in ('members','moves') %}
-    <button class="save" data-open="create">+ Thêm {{ label|lower }}</button>
+    <button class="save" data-open="create"><i data-icon="plus"></i>Thêm {{ label|lower }}</button>
   {% endif %}
 </div>
-<div class="scroll"><table>
+<div class="scroll directory"><table>
   <thead><tr>
     {% for title in headers[section] %}<th>{{ title }}</th>{% endfor %}
     {% if editable %}<th>Thao tác</th>{% endif %}
@@ -25,16 +25,16 @@
   <tbody>
     {% for row in rows %}
       <tr>
-        {% for value in row %}<td>{{ value }}</td>{% endfor %}
+        {% for value in row %}<td data-label="{{ headers[section][loop.index0] }}">{% if headers[section][loop.index0] == 'Trạng thái' %}<span class="status {{ 'inactive' if value in ('Hết hạn','Ngừng sử dụng') }}">{{ value }}</span>{% else %}{{ value }}{% endif %}</td>{% endfor %}
         {% if editable %}
-        <td>
+        <td class="actions">
           <button data-open="update{{ loop.index }}">{{ 'Sửa giá' if section == 'plans' else 'Sửa' }}</button>
           {% if section != 'plans' %}<button data-open="delete{{ loop.index }}">Xóa</button>{% endif %}
         </td>
         {% endif %}
       </tr>
     {% else %}
-      <tr><td colspan="{{ headers[section]|length + editable }}">Không có dữ liệu phù hợp.</td></tr>
+      <tr><td colspan="{{ headers[section]|length + editable }}">Không có dữ liệu phù hợp. <a href="{{ url_for('admin',section=section) }}">Đặt lại bộ lọc</a></td></tr>
     {% endfor %}
   </tbody>
 </table></div>

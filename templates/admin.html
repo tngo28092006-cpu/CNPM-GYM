@@ -3,31 +3,32 @@
 {% block body %}
 {# QTV #}
 <div class="layout">
-<aside><b class="brand"><i data-icon="weight"></i>NPTGym</b>
-<nav>
+<aside id="navigation"><b class="brand"><i data-icon="weight"></i>NPTGym</b>
+<nav aria-label="Quản trị">
 {% for key, item in sections.items() %}
-<a href="{{ url_for('admin', section=key) }}" class="{{ 'active' if section == key }}"><i data-icon="{{ item[1] }}"></i>{{ item[0] }}</a>
+{% if key in ['home','members','plans'] %}<small>{{ {'home':'Điều hướng','members':'Nhân sự & hội viên','plans':'Vận hành'}[key] }}</small>{% endif %}
+<a {% if key == section %}aria-current="page"{% endif %} href="{{ url_for('admin', section=key) }}" class="{{ 'active' if section == key }}"><i data-icon="{{ {'members':'people','trainers':'weight','staff':'badge','cashiers':'wallet','schedule':'calendar','moves':'pulse'}.get(key,item[1]) }}"></i>{{ item[0] }}</a>
 {% endfor %}
 </nav>
 <form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button><i data-icon="out"></i>Đăng xuất</button></form>
 </aside>
-<section class="workspace">
+<button id="shade" aria-label="Đóng menu" tabindex="-1"></button><section class="workspace">
 <header>
-<button id="menu" aria-label="Menu" data-icon="menu"></button>
-<form class="search" id="search" method="get"><input type="hidden" name="section" value="{{ section if section in headers else 'members' }}"><button aria-label="Tìm kiếm" data-icon="search"></button><input type="search" name="q" value="{{ query }}" placeholder="Tìm kiếm..." aria-label="Tìm kiếm"></form>
+<button id="menu" aria-controls="navigation" aria-label="Menu" data-icon="menu"></button>
+<form class="search" id="search" method="get"><input type="hidden" name="section" value="{{ section if section in headers else 'members' }}"><button aria-label="Tìm kiếm" data-icon="search"></button><input type="search" name="q" value="{{ query }}" placeholder="Tìm {{ sections[section][0]|lower if section in headers else 'hội viên' }}…" aria-label="Tìm kiếm"></form>
 <button id="theme" aria-label="Đổi giao diện" data-icon="moon"></button>
 <button class="bell" data-icon="bell" aria-label="Thông báo ({{ unread }})" data-open="notices" data-count="{{ unread }}"></button>
-<button class="profile" data-open="profile"><b>A</b><span>Admin<small>Quản trị viên</small></span></button>
+<button class="profile" aria-label="Tài khoản quản trị" data-open="profile"><b>A</b><span>Admin<small>Quản trị viên</small></span></button>
 </header>
 <main class="dash">
 {% set label, icon, subtitle = sections[section] %}
-<div id="crumb">Quản trị › {{ label }}</div>
+
 <div class="row heading">
   <div>
-    <h1><i data-icon="{{ icon }}"></i>{{ {"members":"Danh sách hội viên", "moves":"Danh sách bài tập", "plans":"Bảng giá gói tập"}.get(section, label) }}</h1>
+    <h1>{{ {"members":"Danh sách hội viên", "moves":"Danh sách bài tập", "plans":"Bảng giá gói tập"}.get(section, label) }}</h1>
     <small id="subtitle">{{ subtitle }}</small>
   </div>
-  <small id="today">{{ today }}</small>
+  <small id="today"><i data-icon="calendar"></i>{{ today }}</small>
 </div>
 <div id="content">
   {% if section == "home" %}

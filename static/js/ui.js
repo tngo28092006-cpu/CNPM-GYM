@@ -1,6 +1,15 @@
 // Dùng chung
 const $ = (selector) => document.querySelector(selector);
 const paths = {
+  arrow: "M4 12h16m-7-7 7 7-7 7",
+  plus: "M12 4v16M4 12h16",
+  people:
+    "M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21a7 7 0 0 1 14 0M17 5q6 3 0 7m1 3q4 1 4 6",
+  calendar: "M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M8 15h2m4 0h2",
+  pulse: "M2 12h5l3-9 4 18 3-9h5",
+  wallet: "M3 7h18v13H3V6l14-3v4m4 5h-6v4h6",
+  badge: "M4 6h16v15H4zM10 3h4v5h-4zM8 13h8m-8 4h5",
+  sun: "M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1",
   weight: "M2 10v4m3-7v10m3-12v14m0-7h8m0-7v14m3-12v10m3-7v4",
   lock: "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3",
   user: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 8 0 0 1 16 0",

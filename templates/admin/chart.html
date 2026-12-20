@@ -1,11 +1,18 @@
 {# Doanh thu #}
-<h3>Doanh thu 7 ngày (triệu ₫)</h3>
-<div class="chart">
-  <div class="axis">{{ step*3 }}<br>{{ step*2 }}<br>{{ step }}<br>0</div>
-  {% for day, amount in data.week %}
-    <div title="{{ money(amount) }}" style="height:{{ amount * 100 / (step * 3000000) }}%"><small>{{ day }}</small></div>
-  {% endfor %}
-</div>
+<section class="panel revenue">
+  <div class="row"><h3>Doanh thu 7 ngày</h3><small>Triệu ₫</small></div>
+  {% if data.week|sum(attribute=1) %}
+  <div class="plot">
+    {% for n in range(4) %}<div class="guide" style="bottom:{{ n * 100 / 3 }}%"><span>{{ step * n }}</span></div>{% endfor %}
+    {% for day, amount in data.week %}
+    <div class="column" tabindex="0" aria-label="{{ day }}, {{ money(amount) }}">
+      <i style="height:{{ amount * 100 / (step * 3000000) }}%"></i>
+      <span>{{ day }}</span><output>{{ money(amount) }}</output>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<p class="empty">Chưa có khoản thu trong 7 ngày qua.</p>{% endif %}
+</section>
 {% if section == 'stats' %}
 <h3>Khoản thu theo ngày</h3>
 <div class="scroll"><table>

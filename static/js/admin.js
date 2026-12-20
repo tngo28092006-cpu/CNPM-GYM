@@ -21,12 +21,40 @@ window.addEventListener("hashchange", openLegacyLink);
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) location.reload();
 });
-$("#menu").onclick = () => $(".layout").classList.toggle("toggle");
-document.body.classList.toggle("dark", localStorage.theme === "dark");
+const mobile = matchMedia("(max-width:900px)");
+function menu(toggle) {
+  $(".layout").classList.toggle("toggle", toggle);
+  $("#menu").setAttribute(
+    "aria-expanded",
+    String(mobile.matches ? toggle : !toggle),
+  );
+  $(".dash").inert = mobile.matches && toggle;
+  if (mobile.matches && toggle) $("nav a").focus();
+}
+menu(false);
+$("#menu").onclick = () => menu(!$(".layout").classList.contains("toggle"));
+$("#shade").onclick = () => menu(false);
+mobile.onchange = () => menu(false);
+document.addEventListener("keydown", (e) => {
+  if (
+    e.key === "Escape" &&
+    mobile.matches &&
+    $(".layout").classList.contains("toggle")
+  ) {
+    menu(false);
+    $("#menu").focus();
+  }
+});
+function theme(dark) {
+  document.body.classList.toggle("dark", dark);
+  $("#theme").innerHTML = icon(dark ? "sun" : "moon");
+  $("#theme").ariaLabel = dark ? "Chế độ sáng" : "Chế độ tối";
+}
+theme(localStorage.theme === "dark");
 $("#theme").onclick = () => {
-  localStorage.theme = document.body.classList.toggle("dark")
-    ? "dark"
-    : "light";
+  const dark = !document.body.classList.contains("dark");
+  theme(dark);
+  localStorage.theme = dark ? "dark" : "light";
 };
 
 // Bộ lọc
@@ -43,6 +71,7 @@ document.querySelectorAll("[data-open]").forEach((button) => {
     document.getElementById(button.dataset.open).showModal();
 });
 document.querySelectorAll(".editor").forEach((dialog) => {
+  dialog.setAttribute("aria-label", dialog.querySelector("h2").textContent);
   const form = dialog.querySelector("form");
   const error = dialog.querySelector("[role=alert]");
   const save = dialog.querySelector(".save");
@@ -54,6 +83,8 @@ document.querySelectorAll(".editor").forEach((dialog) => {
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (save.disabled) return;
+    const caption = save.textContent;
+    save.textContent = "Đang lưu…";
     save.disabled = true;
     try {
       const response = await fetch(form.getAttribute("action"), {
@@ -68,6 +99,7 @@ document.querySelectorAll(".editor").forEach((dialog) => {
       error.textContent =
         "Không xác nhận được kết quả. Tải lại trang để kiểm tra.";
     } finally {
+      save.textContent = caption;
       save.disabled = false;
     }
   };
