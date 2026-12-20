@@ -274,7 +274,12 @@ dialog label {
 header > button {
   min-width: 44px;
 }
+.login-actions {
+  display: flex;
+  flex-direction: column;
+}
 .signin .row {
+  order: -1;
   margin: 10px 0 20px;
   font-size: 14px;
 }

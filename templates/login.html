@@ -13,10 +13,12 @@
 <h1>Đăng nhập</h1><p>Chào mừng bạn trở lại NPTGym!</p>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 <label for="username">Email hoặc số điện thoại</label><div class="field"><i data-icon="user"></i><input aria-label="Email hoặc Số di động" placeholder="Nhập email hoặc số điện thoại" id="username" name="username" autocomplete="username" value="{{ request.form.get('username','') }}" required></div>
-<label for="password">Mật khẩu</label><div class="field"><i data-icon="lock"></i><input aria-label="Mật khẩu" placeholder="Nhập mật khẩu" id="password" name="password" type="password" autocomplete="current-password" required><button type="button" id="eye" aria-label="Hiện mật khẩu" data-icon="eye"></button></div>
+<label for="password">Mật khẩu</label><div class="field"><i data-icon="lock"></i><input aria-label="Mật khẩu" placeholder="Nhập mật khẩu" id="password" name="password" type="password" autocomplete="current-password" required><button type="button" id="eye" tabindex="-1" aria-label="Hiện mật khẩu" data-icon="eye"></button></div>
+<div class="login-actions">
+<button type="submit" class="primary">Đăng nhập <i data-icon="arrow"></i></button>
 <div class="row"><label><input type="checkbox" name="remember"> Ghi nhớ đăng nhập</label>
 <button type="button" data-tip="Vui lòng liên hệ quản trị viên phòng tập để được cấp lại mật khẩu.">Quên mật khẩu?</button></div>
-<button class="primary">Đăng nhập <i data-icon="arrow"></i></button>
+</div>
 <strong>Hoặc</strong>
 <button class="primary new" type="button" data-tip="Đăng ký trực tuyến chưa mở. Vui lòng đăng ký tại quầy lễ tân.">Hướng dẫn đăng ký</button>
 </form></main>
