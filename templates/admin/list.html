@@ -1,6 +1,10 @@
 {# Bộ lọc #}
-{% set editable = section in ('members','plans','moves') %}
+{% set editable = section in roles or section in ('members','plans','moves') %}
 <div class="filters">
+  {% if section == 'schedule' %}
+    <label>Ngày tập <input form="search" type="date" name="day" value="{{ data.day }}" required></label>
+    <button class="save" form="search">Xem lịch</button>
+  {% endif %}
   {% for i, values in filters.items() %}
     <select form="search" name="f{{ i }}" aria-label="{{ headers[section][i] }}">
       <option value="">Tất cả {{ headers[section][i]|lower }}</option>
@@ -9,8 +13,8 @@
       {% endfor %}
     </select>
   {% endfor %}
-  {% if section in ('members','moves') %}
-    <button class="save" data-open="create">+ Thêm {{ 'hội viên' if section == 'members' else 'bài tập' }}</button>
+  {% if section in roles or section in ('members','moves') %}
+    <button class="save" data-open="create">+ Thêm {{ label|lower }}</button>
   {% endif %}
 </div>
 <div class="scroll"><table>

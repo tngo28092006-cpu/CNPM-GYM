@@ -74,3 +74,51 @@ class Payment(db.Model):
     paid_on = db.Column(db.Date, nullable=False, index=True)
     amount = db.Column(db.BigInteger, nullable=False)
     member_code = db.Column(db.String(32))
+
+
+# Nhân viên
+class Employee(db.Model):
+    __tablename__ = "gym_employees"
+    code = db.Column(db.String(32), primary_key=True)
+    name = db.Column(db.String(80), nullable=False)
+    user_id = db.Column(db.ForeignKey("gym_users.id"), nullable=False, unique=True)
+    user = db.relationship(User, lazy="joined")
+
+
+# Hồ sơ hội viên
+class MemberInfo(db.Model):
+    __tablename__ = "gym_member_info"
+    code = db.Column(db.ForeignKey("gym_members.code"), primary_key=True)
+    gender = db.Column(db.String(20))
+    birth_year = db.Column(db.Integer)
+    user_id = db.Column(db.ForeignKey("gym_users.id"), unique=True)
+    user = db.relationship(User, lazy="joined")
+
+
+# Gói tập
+class Plan(db.Model):
+    __tablename__ = "gym_plans"
+    code = db.Column(db.String(10), primary_key=True)
+    name = db.Column(db.String(80), nullable=False)
+    months = db.Column(db.Integer, unique=True, nullable=False)
+    price = db.Column(db.BigInteger, nullable=False)
+
+
+# Bài tập
+class Exercise(db.Model):
+    __tablename__ = "gym_exercises"
+    code = db.Column(db.String(32), primary_key=True)
+    name = db.Column(db.String(80), nullable=False)
+    muscle = db.Column(db.String(80), nullable=False)
+    equipment = db.Column(db.String(80), nullable=False)
+    status = db.Column(db.String(32), nullable=False)
+
+
+# Thông báo
+class Notice(db.Model):
+    __tablename__ = "gym_notices"
+    id = db.Column(db.Integer, primary_key=True)
+    admin_id = db.Column(db.ForeignKey("gym_users.id"), nullable=False, index=True)
+    message = db.Column(db.String(255), nullable=False)
+    created = db.Column(db.DateTime, nullable=False)
+    seen = db.Column(db.Boolean, default=False, nullable=False)

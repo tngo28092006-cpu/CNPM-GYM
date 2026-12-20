@@ -33,14 +33,18 @@ Nhập email, số điện thoại, mật khẩu từ 8 ký tự và xác nhận
 ## Phạm vi
 
 - Xác thực, phân quyền admin và đăng xuất dùng dữ liệu thật trong bảng gym_users.
-- Hội viên và Tổng quan dùng chung gym_members. Hồ sơ hội viên tách biệt với tài khoản đăng nhập gym_users. Trạng thái hoạt động tính từ ngày đăng ký đến trước ngày hết hạn theo tháng lịch, theo giờ Việt Nam.
+- Hội viên và Tổng quan dùng chung gym_members. Hồ sơ có thể liên kết với tài khoản gym_users qua gym_member_info. Nhập email và mật khẩu khi cần tạo tài khoản. Khi xóa hội viên, tài khoản liên kết cũng bị xóa. Trạng thái hoạt động tính từ ngày đăng ký đến trước ngày hết hạn theo tháng lịch, theo giờ Việt Nam.
 - Lịch hôm nay lấy từ gym_workouts, bỏ qua lịch đã hủy. Xóa hội viên xóa các lịch liên quan và giữ lại khoản thu. Doanh thu tháng và biểu đồ 7 ngày cộng gym_payments theo ngày đã thu. Thêm hội viên chưa phát sinh thanh toán.
-- Giao diện nhập khoản thu và xếp lịch chưa có. Bài tập và giá vẫn là dữ liệu mẫu, thay đổi lưu trong phiên đăng nhập. Đăng ký và khôi phục mật khẩu mới có hộp thoại.
+- Quản trị viên thêm, sửa và xóa hồ sơ HLV, lễ tân, thu ngân. Vai trò tài khoản do máy chủ xác định theo từng mục. Để trống mật khẩu khi sửa nếu muốn giữ nguyên. Mã nhân viên là duy nhất cho cả ba nhóm.
+- Lịch cũ lưu tên HLV, nên tên HLV cần phân biệt. Đổi tên sẽ cập nhật lịch cùng tên. Không xóa được HLV còn lịch liên kết.
+- Chỉnh giá 4 gói và quản lý danh mục bài tập trong CSDL. Lần khởi tạo mới có 8 bài tập. Dữ liệu từng chỉnh trong phiên mẫu cũ không được nhập tự động.
+- Bấm chuông để xem 50 thông báo gần nhất, bấm Admin để sửa thông tin cá nhân và mật khẩu. Cần mật khẩu hiện tại khi thay đổi thông tin của chính mình.
+- Xem lịch theo ngày, xem khoản thu và tổng doanh thu theo tháng. Việc nhập khoản thu, xếp lịch và giao diện riêng của các vai trò khác nằm ngoài trang quản trị. Hiện đăng nhập web chỉ mở cho admin. Đăng ký và khôi phục mật khẩu mới có hộp thoại.
 - Chạy kiểm thử bằng `python -m unittest`.
 
 ### Cập nhật dự án cũ
 
-Chạy `python -m flask --app index init-db` để tạo bảng còn thiếu. Chạy `python index.py` cũng tự tạo bảng. Bản cũ chỉ hiển thị số mẫu, nên CSDL mới ban đầu có 0 hồ sơ hội viên.
+Chạy `python -m flask --app index init-db` để tạo bảng còn thiếu. Chạy `python index.py` cũng tự tạo bảng. Các bảng cũ được giữ lại. Không chạy seed-demo trên dữ liệu thật.
 
 Để thử trên CSDL thử nghiệm, chạy `python -m flask --app index seed-demo` một lần. Lệnh ghi 248 hồ sơ mẫu, 12 lịch tập và 7 khoản thu vào CSDL đang cấu hình, từ chối nếu một trong ba bảng đã có dữ liệu. Không dùng trên CSDL thật. Dữ liệu thay đổi theo ngày. Ngay sau khi tạo mẫu, xóa HV_248 rồi mở Tổng quan để kiểm tra tổng giảm còn 247.
 

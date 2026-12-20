@@ -674,3 +674,25 @@ select {
 .editor select {display:block;width:100%}
 #pager a {padding:6px}
 .search button {padding:0}
+
+/* Tài khoản */
+.editor {max-height:90svh; overflow:auto}
+.editor form>.row {position:sticky;bottom:-24px;background:var(--panel);padding:12px 0 20px}
+.editor [data-close],button[data-open^=delete] {color:#c73232}
+.dark .editor [data-close],.dark button[data-open^=delete]{color:#ff9797}
+.editor .save:disabled {opacity:.55;cursor:default}
+.bell {position:relative}
+.bell:not([data-count="0"])::after {
+  content:attr(data-count); position:absolute;right:-6px;top:-3px;
+  background:#c22929;color:white;font-size:11px;padding:1px 5px;border-radius:12px
+}
+.feed {max-height:49svh;overflow:auto}
+.feed p {padding:10px;margin:0;border-bottom:1px solid var(--border)}
+.feed small {color:var(--muted)}
+.feed .unread {background:var(--bg);font-weight:600}
+.filters input[type=month]{width:auto;padding:8px;border:1px solid var(--border);border-radius:6px}
+aside {overflow-y:auto}
+.metric {padding:0}
+.metric a {display:block;text-decoration:none;padding:14px}
+.metric:has(a:hover) {border-color:var(--blue)}
+.filters input[type=date]{width:auto;padding:8px;border:1px solid var(--border);border-radius:6px}

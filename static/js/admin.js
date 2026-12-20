@@ -7,6 +7,7 @@ function openLegacyLink() {
       "members",
       "trainers",
       "staff",
+      "cashiers",
       "plans",
       "stats",
       "moves",

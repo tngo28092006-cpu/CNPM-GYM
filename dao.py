@@ -46,12 +46,7 @@ def dashboard():
         members.append([m.code, m.name, m.phone, f"{m.months} tháng",
                         m.registered.strftime("%d/%m/%Y"), "Hoạt động" if active else "Hết hạn"])
 
-    sessions = (db.session.query(Workout, Member.name)
-                .join(Member, Member.code == Workout.member_code)
-                .filter(Workout.day == today, Workout.status != "Đã hủy")
-                .order_by(Workout.starts, Workout.id))
-    schedule = [[w.starts.strftime("%H:%M"), name, w.trainer, w.status] for w, name in sessions]
-
+    schedule = schedule_for(today)
     start = today - timedelta(days=6)
     first = today.replace(day=1)
     daily = dict(db.session.query(Payment.paid_on, db.func.sum(Payment.amount))
@@ -61,6 +56,16 @@ def dashboard():
     return dict(members=members, schedule=schedule, today=today.strftime("%d/%m/%Y"),
                 month=int(sum(v for d, v in daily.items() if d >= first)),
                 week=[[d.strftime("%d/%m"), int(daily.get(d, 0))] for d in week])
+
+
+# Lịch tập
+def schedule_for(day):
+    sessions = (db.session.query(Workout, Member.name)
+                .join(Member, Member.code == Workout.member_code)
+                .filter(Workout.day == day, Workout.status != "Đã hủy")
+                .order_by(Workout.starts, Workout.id))
+    return [[w.starts.strftime("%H:%M"), name, w.trainer, w.status] for w, name in sessions]
+
 
 
 # Dữ liệu mẫu

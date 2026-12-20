@@ -5,7 +5,7 @@
 <div class="layout">
 <aside><b class="brand"><i data-icon="weight"></i>NPTGym</b>
 <nav>
-{% for key, item in sections.items() if key != "schedule" %}
+{% for key, item in sections.items() %}
 <a href="{{ url_for('admin', section=key) }}" class="{{ 'active' if section == key }}"><i data-icon="{{ item[1] }}"></i>{{ item[0] }}</a>
 {% endfor %}
 </nav>
@@ -16,8 +16,8 @@
 <button id="menu" aria-label="Menu" data-icon="menu"></button>
 <form class="search" id="search" method="get"><input type="hidden" name="section" value="{{ section if section in headers else 'members' }}"><button aria-label="Tìm kiếm" data-icon="search"></button><input type="search" name="q" value="{{ query }}" placeholder="Tìm kiếm..." aria-label="Tìm kiếm"></form>
 <button id="theme" aria-label="Đổi giao diện" data-icon="moon"></button>
-<button data-icon="bell" aria-label="Thông báo" data-tip="Bạn chưa có thông báo mới."></button>
-<button class="profile" data-tip="{{ current_user.email }}"><b>A</b><span>Admin<small>Quản trị viên</small></span></button>
+<button class="bell" data-icon="bell" aria-label="Thông báo ({{ unread }})" data-open="notices" data-count="{{ unread }}"></button>
+<button class="profile" data-open="profile"><b>A</b><span>Admin<small>Quản trị viên</small></span></button>
 </header>
 <main class="dash">
 {% set label, icon, subtitle = sections[section] %}
@@ -39,5 +39,6 @@
   {% endif %}
 </div>
 </main></section></div>
+{% include 'admin/account.html' %}
 <script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
 {% endblock %}

@@ -1,0 +1,30 @@
+{# Tài khoản #}
+<dialog id="profile" class="editor">
+  <form method="post" action="{{ url_for('manage', section='profile') }}">
+    <h2>Tài khoản quản trị</h2>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Email<input name="email" type="email" value="{{ current_user.email }}" required></label>
+    <label>Số điện thoại<input name="phone" value="{{ current_user.phone }}" required></label>
+    <label>Mật khẩu hiện tại<input name="current" type="password" autocomplete="current-password" required></label>
+    <small>Để trống hai ô bên dưới nếu không đổi mật khẩu.</small>
+    {% include 'admin/password.html' %}
+    <p role="alert"></p>
+    <div class="row"><button type="button" data-close>Hủy</button><button class="save">Lưu thay đổi</button></div>
+  </form>
+</dialog>
+{# Thông báo #}
+<dialog id="notices" class="editor">
+  <form method="post" action="{{ url_for('manage', section='notices') }}">
+    <h2>Thông báo</h2>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="feed">
+      {% for notice in notices %}
+      <p class="{{ 'unread' if not notice.seen }}">
+        {{ notice.message }}<br><small>{{ notice.created.strftime('%H:%M · %d/%m/%Y') }}</small>
+      </p>
+      {% else %}<p>Chưa có thông báo.</p>{% endfor %}
+    </div>
+    <p role="alert"></p>
+    <div class="row"><button type="button" data-close>Đóng</button><button class="save" {% if not unread %}disabled{% endif %}>Đánh dấu tất cả đã đọc</button></div>
+  </form>
+</dialog>
