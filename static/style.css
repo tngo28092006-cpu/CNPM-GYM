@@ -333,6 +333,11 @@ strong:after {
   background: var(--soft);
   color: var(--blue);
 }
+footer .row {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 20px;
+}
 footer {
   display: flex;
   flex-direction: row-reverse;
@@ -340,7 +345,9 @@ footer {
   align-items: center;
   color: var(--muted);
   font-size: 13px;
-  padding: 9px 5%;
+  padding: 20px 5%;
+  gap: 10px;
+  text-align: center;
   border-top: 1px solid var(--border);
 }
 /* QTV */
@@ -914,7 +921,7 @@ dialog[id^="delete"] .save {
   }
   footer {
     flex-direction: column;
-    padding: 6px 0 12px;
+    padding: 14px 12px;
   }
 }
 @media (max-width: 740px) {
@@ -947,9 +954,6 @@ dialog[id^="delete"] .save {
   }
   footer {
     font-size: 12px;
-  }
-  footer button {
-    padding: 0 4px;
   }
   header {
     gap: 3px;
