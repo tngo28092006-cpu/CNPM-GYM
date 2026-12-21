@@ -45,18 +45,6 @@ document.addEventListener("keydown", (e) => {
     $("#menu").focus();
   }
 });
-function theme(dark) {
-  document.body.classList.toggle("dark", dark);
-  $("#theme").querySelector("i").className = dark ? "bi bi-sun" : "bi bi-moon-stars";
-  $("#theme").ariaLabel = dark ? "Chế độ sáng" : "Chế độ tối";
-}
-theme(localStorage.theme === "dark");
-$("#theme").onclick = () => {
-  const dark = !document.body.classList.contains("dark");
-  theme(dark);
-  localStorage.theme = dark ? "dark" : "light";
-};
-
 // Bộ lọc
 document.querySelectorAll(".filters select").forEach((select) => {
   select.onchange = () => select.form.requestSubmit();
@@ -66,20 +54,15 @@ $(".search input[type=search]").onsearch = (event) => {
 };
 
 // Chỉnh sửa
-document.querySelectorAll("[data-open]").forEach((button) => {
-  button.onclick = () =>
-    document.getElementById(button.dataset.open).showModal();
-});
 document.querySelectorAll(".editor").forEach((dialog) => {
   dialog.setAttribute("aria-label", dialog.querySelector("h2").textContent);
   const form = dialog.querySelector("form");
   const error = dialog.querySelector("[role=alert]");
   const save = dialog.querySelector(".save");
-  dialog.querySelector("[data-close]").onclick = () => dialog.close();
-  dialog.onclose = () => {
+  dialog.addEventListener("hidden.bs.modal", () => {
     form.reset();
     error.textContent = "";
-  };
+  });
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (save.disabled) return;

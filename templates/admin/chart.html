@@ -1,6 +1,6 @@
 {# Doanh thu #}
-<section class="panel revenue">
-  <div class="row"><h3>Doanh thu 7 ngày</h3><small>Triệu ₫</small></div>
+<section class="card revenue h-100">
+  <div class="d-flex align-items-center justify-content-between"><h3>Doanh thu 7 ngày</h3><small>Triệu ₫</small></div>
   {% if data.week|sum(attribute=1) %}
   <div class="plot">
     {% for n in range(4) %}<div class="guide" style="bottom:{{ n * 100 / 3 }}%"><span>{{ step * n }}</span></div>{% endfor %}
@@ -15,7 +15,7 @@
 </section>
 {% if section == 'stats' %}
 <h3>Khoản thu theo ngày</h3>
-<div class="scroll"><table>
+<div class="table-responsive scroll"><table class="table table-hover align-middle mb-0 text-nowrap">
   <thead><tr><th>Ngày</th><th>Đã thu</th></tr></thead>
   <tbody>
   {% for day, amount in data.week %}
@@ -25,13 +25,13 @@
 </table></div>
 {% endif %}
 {% if section == 'stats' %}
-<form class="filters" method="get">
+<form class="filters d-flex flex-wrap align-items-center gap-2 mb-3" method="get">
   <input type="hidden" name="section" value="stats">
-  <label>Tháng <input type="month" name="month" value="{{ report.month }}" required></label>
-  <button class="save">Xem doanh thu</button>
+  <label>Tháng <input class="form-control" type="month" name="month" value="{{ report.month }}" required></label>
+  <button class="btn btn-primary save">Xem doanh thu</button>
 </form>
 <h3>{{ report.receipts|length }} khoản thu · {{ money(report.total) }}</h3>
-<div class="scroll"><table>
+<div class="table-responsive scroll"><table class="table table-hover align-middle mb-0 text-nowrap">
   <thead><tr><th>Mã thu</th><th>Ngày thu</th><th>Mã hội viên</th><th>Số tiền</th></tr></thead>
   <tbody>{% for payment in report.receipts %}
     <tr><td>{{ payment.id }}</td><td>{{ payment.paid_on.strftime('%d/%m/%Y') }}</td><td>{{ payment.member_code or '—' }}</td><td>{{ money(payment.amount) }}</td></tr>

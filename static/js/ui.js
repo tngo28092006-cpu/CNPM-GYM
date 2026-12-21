@@ -5,7 +5,7 @@ document.querySelectorAll("[data-tip]").forEach(
     (el.onclick = () => {
       $("#info h2").textContent = el.ariaLabel || el.textContent;
       $("#info p").textContent = el.dataset.tip;
-      $("#info").showModal();
+      bootstrap.Modal.getOrCreateInstance($("#info")).show();
     }),
 );
 // Đăng nhập
@@ -22,25 +22,17 @@ if (eye) {
   };
 }
 
-// Lễ tân
-
-// Thu ngân
-
-// Hội viên
-
-// HLV
-
-const loginTheme = $("#login-theme");
-if (loginTheme) {
-  function setLoginTheme(dark) {
-    document.body.classList.toggle("dark", dark);
-    loginTheme.querySelector("i").className = dark ? "bi bi-sun" : "bi bi-moon-stars";
-    loginTheme.setAttribute("aria-label", dark ? "Chế độ sáng" : "Chế độ tối");
-  }
-  setLoginTheme(localStorage.theme === "dark");
-  loginTheme.onclick = () => {
-    const dark = !document.body.classList.contains("dark");
-    setLoginTheme(dark);
-    localStorage.theme = dark ? "dark" : "light";
+// Giao diện
+const theme = $("#login-theme, #theme");
+function applyTheme(dark) {
+  document.documentElement.dataset.bsTheme = dark ? "dark" : "light";
+  theme.querySelector("i").className = dark ? "bi bi-sun" : "bi bi-moon-stars";
+  theme.setAttribute("aria-label", dark ? "Chế độ sáng" : "Chế độ tối");
+}
+if (theme) {
+  applyTheme(localStorage.theme === "dark");
+  theme.onclick = () => {
+    applyTheme(document.documentElement.dataset.bsTheme !== "dark");
+    localStorage.theme = document.documentElement.dataset.bsTheme;
   };
 }

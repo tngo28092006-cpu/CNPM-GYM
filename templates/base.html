@@ -4,6 +4,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+<script defer src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
 <title>{% block title %}{% endblock %} · NPTGym</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.css') }}">
 <link rel="stylesheet" href="/static/style.css">
@@ -11,5 +13,13 @@
 </head>
 <body>
 {% block body %}{% endblock %}
-<dialog id="info"><form method="dialog"><h2></h2><p></p><button>Đóng</button></form></dialog>
+<div class="modal" id="info" tabindex="-1" aria-labelledby="info-title">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <h2 class="modal-header fs-5" id="info-title"></h2>
+      <p class="modal-body mb-0"></p>
+      <div class="modal-footer"><button class="btn btn-primary" data-bs-dismiss="modal">Đóng</button></div>
+    </div>
+  </div>
+</div>
 </body></html>
