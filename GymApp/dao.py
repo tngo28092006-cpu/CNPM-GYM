@@ -91,23 +91,46 @@ def check_training_days(session, context):
 
 
 # Thống kê
-def monthly_report(year):
+def report_years():
+    current = today_vn().year
+    years = set(range(current - 4, current + 1))
+    for column in (Member.registered, Payment.paid_on):
+        for year, in db.session.query(db.extract("year", column)).distinct():
+            if year <= current:
+                years.add(int(year))
+    return sorted(years, reverse=True)
+
+
+def monthly_report(year, month=0):
     today = today_vn()
-    registrations = [0] * 12
-    revenue = [0] * 12
+    if month:
+        size = monthrange(year, month)[1]
+        first, last = date(year, month, 1), date(year, month, size)
+        labels = [f"{day:02}/{month:02}" for day in range(1, size + 1)]
+    else:
+        size = 12
+        first, last = date(year, 1, 1), date(year, 12, 31)
+        labels = [f"T{n}" for n in range(1, 13)]
+    last = min(last, today)
+    registrations = [0] * size
+    revenue = [0] * size
     active = 0
     ends = dict(db.session.query(Invoice.member_code, db.func.max(Invoice.valid_until))
                 .group_by(Invoice.member_code).all())
     for code, start, months in db.session.query(Member.code, Member.registered, Member.months):
-        if start.year == year and start <= today:
-            registrations[start.month - 1] += 1
+        if first <= start <= last:
+            registrations[(start.day if month else start.month) - 1] += 1
         if start <= today < (ends.get(code) or expiry(start, months)):
             active += 1
 
-    first = date(year, 1, 1)
-    last = min(today, date(year, 12, 31))
-    for day, amount in db.session.query(Payment.paid_on, Payment.amount).filter(
-            Payment.paid_on.between(first, last)):
-        revenue[day.month - 1] += amount
+    demo_total = 0
+    payments = db.session.query(Payment.paid_on, Payment.amount, Invoice.confirmed_by).outerjoin(
+        Invoice, Invoice.payment_id == Payment.id
+    ).filter(Payment.paid_on.between(first, last))
+    for day, amount, confirmed_by in payments:
+        revenue[(day.day if month else day.month) - 1] += amount
+        if confirmed_by == Invoice.DEMO:
+            demo_total += amount
 
-    return dict(registrations=registrations, revenue=revenue, active=active)
+    return dict(labels=labels, registrations=registrations, revenue=revenue,
+                active=active, demo_total=demo_total)

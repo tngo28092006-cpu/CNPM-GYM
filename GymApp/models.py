@@ -128,6 +128,12 @@ class TrainingRule(db.Model):
 
 # Phiếu chờ thanh toán trở thành hóa đơn khi có payment_id
 class Invoice(db.Model):
+    DEMO = "DEMO"
+
+    @property
+    def is_demo(self):
+        return self.confirmed_by == self.DEMO
+
     __tablename__ = "gym_invoices"
     id = db.Column(db.Integer, primary_key=True)
     member_code = db.Column(db.ForeignKey("gym_members.code"), nullable=False, index=True)

@@ -247,3 +247,44 @@ class LoginTest(unittest.TestCase):
         self.assertIn("trainer@example.org", self.client.get("/trainer").text)
         for url in ("/admin", "/reception", "/cashier", "/member"):
             self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_month_filter(self):
+        from datetime import date
+        from GymApp import dao
+        from GymApp.models import Payment, Member
+        with app.app_context():
+            for i, day in enumerate((date(2024, 2, 29), date(2024, 3, 1))):
+                db.session.add(Payment(amount=500000, paid_on=day))
+                db.session.add(Member(code=str(i), name="An", phone=str(i), months=1, registered=day))
+            db.session.commit()
+            result = dao.monthly_report(2024, 2)
+            self.assertEqual(result["revenue"], [0]*28 + [500000])
+            self.assertEqual(result["registrations"], [0]*28 + [1])
+            self.assertEqual(sum(dao.monthly_report(2024)["revenue"]), 1000000)
+        self.login("admin@example.org")
+        page = self.client.get("/admin?section=stats&year=2024&month=2")
+        self.assertIn("tháng 02/2024", page.text)
+        self.assertIn("29/02", page.text)
+        self.assertEqual(self.client.get("/admin?month=13").status_code, 400)
+
+    def test_demo_revenue(self):
+        from datetime import date
+        from unittest.mock import patch
+        from setup_mysql import create_demo_members, create_demo_revenue
+        from GymApp.admin import init_catalog
+        from GymApp.models import Invoice, Payment, Member
+        from GymApp import dao
+        with app.app_context(), patch("setup_mysql.today_vn", return_value=date(2025, 12, 21)):
+            init_catalog()
+            create_demo_members()
+            original = db.session.get(Member, "HV_901")
+            db.session.add(Payment(member_code=original.code, amount=123000, paid_on=original.registered))
+            db.session.commit()
+            create_demo_revenue()
+            first = Payment.query.count()
+            self.assertEqual(original.months, 0)
+            self.assertFalse(Invoice.query.filter_by(member_code=original.code).first())
+            self.assertGreater(first, 10)
+            self.assertEqual(dao.monthly_report(2025)["demo_total"], sum(p.amount for p in Payment.query) - 123000)
+            create_demo_revenue()
+            self.assertEqual(Payment.query.count(), first)
