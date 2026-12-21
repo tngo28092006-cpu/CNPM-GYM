@@ -352,9 +352,10 @@ aside {
 }
 .brand {
   min-height: 76px;
-  font-size: 24px;
+  font-size: 36px;
   color: white;
-  padding-left: 13px;
+  justify-content: center;
+  white-space: nowrap;
 }
 nav small {
   display: block;
