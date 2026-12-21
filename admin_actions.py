@@ -1,17 +1,16 @@
-from datetime import datetime
 import re
 
 from flask_login import current_user
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from models import db, Employee, Exercise, Member, MemberInfo, Plan, User, UserRole, Workout
+from models import db, Exercise, Member, Plan, TrainingRule
 
-ROLES = {"trainers": UserRole.TRAINER, "staff": UserRole.RECEPTIONIST,
-         "cashiers": UserRole.CASHIER}
 
 
 # Gói tập
 def init_catalog():
+    if db.session.get(TrainingRule, 1) is None:
+        db.session.add(TrainingRule(id=1, max_days=7))
     if not Plan.query.first() and not Exercise.query.first():
         exercises = [
             ("Squat", "Chân, mông", "Thanh tạ"), ("Bench Press", "Ngực", "Ghế tập, thanh tạ"),
@@ -39,85 +38,20 @@ def text(form, key, limit=80):
 
 
 # Tài khoản
-def account(form, role, phone, user=None):
+def account(form, phone):
+    user = current_user
     email = text(form, "email", 128).lower()
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise ValueError("Email không hợp lệ.")
     if not re.fullmatch(r"[0-9]{9,15}", phone):
         raise ValueError("Số điện thoại cần từ 9 đến 15 chữ số.")
     password = form.get("password", "")
-    if user is None:
-        user = User(role=role)
-        db.session.add(user)
-    elif user.role != role:
-        raise ValueError("Vai trò tài khoản không phù hợp.")
-    if not user.id or password or form.get("confirm"):
+    if password or form.get("confirm"):
         if not 8 <= len(password) <= 128 or password != form.get("confirm"):
             raise ValueError("Mật khẩu cần 8–128 ký tự và xác nhận trùng khớp.")
         user.password_hash = generate_password_hash(password)
     user.email, user.phone = email, phone
     return user
-
-
-# Hội viên
-def member_info(form, member, deleting):
-    info = db.session.get(MemberInfo, member.code)
-    if deleting:
-        if info:
-            if info.user and info.user.role == UserRole.MEMBER:
-                db.session.delete(info.user)
-            db.session.delete(info)
-            db.session.flush()
-        return
-    if not info:
-        info = MemberInfo(code=member.code)
-        db.session.add(info)
-    if "gender" in form:
-        info.gender = form["gender"]
-        if info.gender not in ("", "Nam", "Nữ", "Khác"):
-            raise ValueError("Giới tính không hợp lệ.")
-    if "birth_year" in form:
-        year = form.get("birth_year", type=int)
-        if form["birth_year"] and (not year or not 1900 <= year <= datetime.now().year):
-            raise ValueError("Năm sinh không hợp lệ.")
-        info.birth_year = year
-    if form.get("email") or form.get("password") or form.get("confirm") or info.user:
-        info.user = account(form, UserRole.MEMBER, member.phone, info.user)
-    elif User.query.filter_by(phone=member.phone).first():
-        raise ValueError("Số điện thoại đã được dùng cho một tài khoản.")
-
-
-# Nhân viên
-def employee(form, section, code, action, name):
-    role = ROLES[section]
-    item = db.session.get(Employee, code)
-    if action == "create":
-        if item:
-            raise ValueError("Mã nhân viên đã tồn tại.")
-        item = Employee(code=code)
-    elif not item or item.user.role != role:
-        raise ValueError("Không tìm thấy nhân viên đúng vai trò.")
-    if role == UserRole.TRAINER and action != "create":
-        linked = Workout.query.filter_by(trainer=item.name)
-        if action == "delete" and linked.first():
-            raise ValueError("HLV còn lịch tập liên kết. Hãy xử lý lịch trước khi xóa.")
-        if action == "update" and name != item.name:
-            linked.update({Workout.trainer: name})
-    if action == "delete":
-        db.session.delete(item)
-        db.session.delete(item.user)
-        return
-    if role == UserRole.TRAINER:
-        conflict = Employee.query.join(User).filter(
-            User.role == role, Employee.name == name, Employee.code != code).first()
-        if conflict:
-            raise ValueError("Tên HLV đã dùng trong lịch tập. Vui lòng thêm tên phân biệt.")
-    phone = "".join(text(form, "phone").split())
-    if Member.query.filter_by(phone=phone).first():
-        raise ValueError("Số điện thoại đã thuộc về hội viên.")
-    item.user = account(form, role, phone, item.user)
-    item.name = name
-    db.session.add(item)
 
 
 # QTV
@@ -128,7 +62,7 @@ def change(section, form):
         phone = text(form, "phone")
         if Member.query.filter_by(phone=phone).first():
             raise ValueError("Số điện thoại đã thuộc về hội viên.")
-        account(form, UserRole.ADMIN, phone, current_user)
+        account(form, phone)
         return
 
     code = text(form, "code", 32)
@@ -141,8 +75,6 @@ def change(section, form):
         if not plan or action != "update" or not price or not 0 < price <= 10**12:
             raise ValueError("Kiểm tra mã gói và giá.")
         plan.price = price
-    elif section in ROLES:
-        employee(form, section, code, action, text(form, "name") if action != "delete" else None)
     elif section == "moves":
         move = db.session.get(Exercise, code)
         if action == "create":

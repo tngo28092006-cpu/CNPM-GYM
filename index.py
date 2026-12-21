@@ -1,17 +1,16 @@
 import os
-from datetime import date, datetime
 from sqlalchemy.exc import IntegrityError
 import secrets
 import click
 from dotenv import load_dotenv
-from flask import Flask, abort, redirect, render_template, request, session, url_for
+from flask import Flask, flash, abort, redirect, render_template, request, session, url_for
 from flask_login import LoginManager, current_user, login_required, login_user, logout_user
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import generate_password_hash
 import dao
 import admin_views
 import admin_actions
-from models import db, User, UserRole, Member
+from models import db, User, UserRole, TrainingRule
 
 # Cấu hình
 load_dotenv()
@@ -79,6 +78,8 @@ def admin():
 @app.post("/admin/manage/<section>")
 @login_required
 def manage(section):
+    if section not in ("plans", "moves", "profile"):
+        abort(404)
     if current_user.role != UserRole.ADMIN:
         abort(403)
     try:
@@ -89,7 +90,7 @@ def manage(section):
         return {"error": str(error)}, 400
     except IntegrityError:
         db.session.rollback()
-        return {"error": "Mã, email hoặc số điện thoại đã tồn tại."}, 409
+        return {"error": "Mã bài tập, email hoặc số điện thoại đã tồn tại."}, 409
     return {"ok": True}
 
 
@@ -111,61 +112,20 @@ def seed_demo():
     click.echo("Đã thêm dữ liệu mẫu gồm 248 hội viên.")
 
 
-# Tổng quan
-@app.get("/admin/data")
+# Quy định tập luyện
+@app.post("/admin/rules")
 @login_required
-def admin_data():
+def save_rule():
     if current_user.role != UserRole.ADMIN:
         abort(403)
-    return dao.dashboard(), 200, {"Cache-Control": "no-store"}
-
-
-# Hội viên
-@app.post("/admin/members")
-@login_required
-def change_member():
-    if current_user.role != UserRole.ADMIN:
-        abort(403)
-    action = request.form.get("action")
-    code = request.form.get("code", "").strip()
-    if action not in ("create", "update", "delete") or not 1 <= len(code) <= 32:
-        return {"error": "Kiểm tra mã hội viên."}, 400
-    member = db.session.get(Member, code)
-    if action == "create":
-        if member:
-            return {"error": "Mã hội viên đã tồn tại."}, 409
-        member = Member(code=code)
-    elif not member:
-        return {"error": "Hội viên không còn tồn tại."}, 404
-
-    if action != "delete":
-        name = request.form.get("name", "").strip()
-        phone = "".join(request.form.get("phone", "").split())
-        months = request.form.get("months", type=int)
-        try:
-            registered = datetime.strptime(request.form.get("registered", ""), "%d/%m/%Y").date()
-        except ValueError:
-            return {"error": "Nhập ngày theo định dạng dd/mm/yyyy."}, 400
-        if not 1 <= len(name) <= 80 or not phone.isdigit() or not 9 <= len(phone) <= 15:
-            return {"error": "Kiểm tra họ tên và số điện thoại (9–15 chữ số)."}, 400
-        if months not in (1, 3, 6, 12) or not date(1000, 1, 1) <= registered <= dao.today_vn():
-            return {"error": "Kiểm tra gói tập và ngày đăng ký (không sau hôm nay)."}, 400
-        db.session.add(member)
-        member.name, member.phone = name, phone
-        member.months, member.registered = months, registered
-    try:
-        db.session.flush()
-        admin_actions.member_info(request.form, member, action == "delete")
-        if action == "delete":
-            db.session.delete(member)
+    days = request.form.get("max_days", type=int)
+    if days not in range(1, 8):
+        flash("Số ngày tập phải từ 1 đến 7.", "danger")
+    else:
+        db.session.merge(TrainingRule(id=1, max_days=days))
         db.session.commit()
-    except ValueError as error:
-        db.session.rollback()
-        return {"error": str(error)}, 400
-    except IntegrityError:
-        db.session.rollback()
-        return {"error": "Mã hội viên, email hoặc số điện thoại đã tồn tại."}, 409
-    return {"ok": True}
+        flash("Đã lưu quy định tập luyện.", "success")
+    return redirect(url_for("admin", section="rules"))
 
 
 # Đăng xuất

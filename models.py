@@ -112,3 +112,16 @@ class Exercise(db.Model):
     muscle = db.Column(db.String(80), nullable=False)
     equipment = db.Column(db.String(80), nullable=False)
     status = db.Column(db.String(32), nullable=False)
+
+
+# Quy định tập luyện
+class TrainingRule(db.Model):
+    __tablename__ = "gym_training_rules"
+    id = db.Column(db.Integer, primary_key=True)
+    max_days = db.Column(db.Integer, nullable=False, default=7)
+    __table_args__ = (db.CheckConstraint("max_days BETWEEN 1 AND 7"),)
+
+    @staticmethod
+    def weekly_limit():
+        rule = db.session.get(TrainingRule, 1)
+        return rule.max_days if rule else 7

@@ -1,79 +1,74 @@
-{# Doanh thu #}
-<section class="card revenue h-100">
-    <div class="d-flex align-items-center justify-content-between">
-        <h3>Doanh thu 7 ngày</h3>
-        <small>Triệu ₫</small>
-    </div>
-    {% if data.week|sum(attribute=1) %}
-        <div class="plot">
-            {% for n in range(4) %}<div class="guide"
-                                        style="bottom:{{ n * 100 / 3 }}%"><span>{{ step * n }}</span></div>{% endfor %}
-            {% for day, amount in data.week %}
-                <div class="column"
-                     tabindex="0"
-                     aria-label="{{ day }}, {{ money(amount) }}">
-                    <i style="height:{{ amount * 100 / (step * 3000000) }}%"></i>
-                    <span>{{ day }}</span><output>{{ money(amount) }}</output>
-                </div>
-            {% endfor %}
+{# Thống kê #}
+<form class="d-flex gap-2 align-items-center mb-3" method="get">
+    <input type="hidden" name="section" value="stats">
+    <label for="year">Năm</label>
+    <input id="year" class="form-control w-auto" type="number" name="year"
+           min="1000" max="{{ current_year }}" value="{{ year }}" required>
+    <button class="btn btn-primary">Xem</button>
+</form>
+<div class="row g-3 mb-3">
+    {% for title, value in [
+        ("Hội viên còn hạn hôm nay", report.active),
+        ("Hội viên đăng ký năm " ~ year, report.registrations|sum),
+        ("Doanh thu năm " ~ year, money(report.revenue|sum))
+    ] %}
+        <div class="col-md-4">
+            <div class="card p-3 h-100">
+                <span class="text-body-secondary">{{ title }}</span>
+                <strong class="fs-3 text-primary">{{ value }}</strong>
+            </div>
         </div>
-    {% else %}<p class="empty">Chưa có khoản thu trong 7 ngày qua.</p>{% endif %}
-</section>
-{% if section == "stats" %}
-    <h3>Khoản thu theo ngày</h3>
-    <div class="table-responsive scroll">
-        <table class="table table-hover align-middle mb-0 text-nowrap">
-            <thead>
+    {% endfor %}
+</div>
+<div class="row g-3" id="charts">
+    {% for id, title in [("members", "Hội viên đăng ký"), ("revenue", "Doanh thu (VNĐ)")] %}
+        <div class="col-xl-6">
+            <div class="card p-3">
+                <h2 class="fs-6 fw-bold">{{ title }} theo tháng</h2>
+                <div style="height: 260px">
+                    <canvas id="{{ id }}" role="img" aria-label="{{ title }} năm {{ year }}"></canvas>
+                </div>
+            </div>
+        </div>
+    {% endfor %}
+</div>
+<details class="card mt-3 p-3">
+    <summary class="fw-bold">Bảng số liệu năm {{ year }}</summary>
+    <table class="table text-end mt-2">
+        <thead><tr><th>Tháng</th><th>Hội viên đăng ký</th><th>Doanh thu</th></tr></thead>
+        <tbody>
+            {% for i in range(12) %}
                 <tr>
-                    <th>Ngày</th>
-                    <th>Đã thu</th>
+                    <td>{{ i + 1 }}</td>
+                    <td>{{ report.registrations[i] }}</td>
+                    <td>{{ money(report.revenue[i]) }}</td>
                 </tr>
-            </thead>
-            <tbody>
-                {% for day, amount in data.week %}
-                    <tr>
-                        <td>{{ day }}</td>
-                        <td>{{ money(amount) }}</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-{% endif %}
-{% if section == "stats" %}
-    <form class="filters d-flex flex-wrap align-items-center gap-2 mb-3"
-          method="get">
-        <input type="hidden" name="section" value="stats">
-        <label>
-            Tháng
-            <input class="form-control"
-                   type="month"
-                   name="month"
-                   value="{{ report.month }}"
-                   required>
-        </label>
-        <button class="btn btn-primary save">Xem doanh thu</button>
-    </form>
-    <h3>{{ report.receipts|length }} khoản thu · {{ money(report.total) }}</h3>
-    <div class="table-responsive scroll">
-        <table class="table table-hover align-middle mb-0 text-nowrap">
-            <thead>
-                <tr>
-                    <th>Mã thu</th>
-                    <th>Ngày thu</th>
-                    <th>Mã hội viên</th>
-                    <th>Số tiền</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for payment in report.receipts %}
-                    <tr>
-                        <td>{{ payment.id }}</td>
-                        <td>{{ payment.paid_on.strftime("%d/%m/%Y") }}</td>
-                        <td>{{ payment.member_code or '—' }}</td>
-                        <td>{{ money(payment.amount) }}</td>
-                    </tr>
-{% else %}<tr><td colspan="4">Chưa có khoản thu trong tháng này.</td></tr>{% endfor %}</tbody>
+            {% endfor %}
+        </tbody>
     </table>
-    </div>
-{% endif %}
+</details>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js"></script>
+<script>
+    function drawChart(id, label, data, color) {
+        new Chart(document.getElementById(id), {
+            type: "bar",
+            data: {
+                labels: ["T1","T2","T3","T4","T5","T6","T7","T8","T9","T10","T11","T12"],
+                datasets: [{ label, data, backgroundColor: color, borderRadius: 5 }]
+            },
+            options: {
+                locale: "vi-VN",
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+            }
+        });
+    }
+    if (window.Chart) {
+        drawChart("members", "Hội viên", {{ report.registrations|tojson }}, "#2563eb");
+        drawChart("revenue", "Doanh thu (VNĐ)", {{ report.revenue|tojson }}, "#0d9488");
+    } else {
+        document.getElementById("charts").classList.add("d-none");
+        document.querySelector("#content details").open = true;
+    }
+</script>

@@ -61,62 +61,9 @@ class LoginTest(unittest.TestCase):
                 db.session.flush()
             db.session.rollback()
 
-    # Tổng quan
-    def test_dashboard(self):
-        import dao
-        self.assertEqual(self.client.get("/admin/data").status_code, 302)
-        self.login("admin@example.org")
-        token = self.token("/admin")
-
-        def change(action, code, **fields):
-            return self.client.post("/admin/members", data=dict(
-                csrf_token=token, action=action, code=code, **fields))
-
-        def data():
-            return self.client.get("/admin/data").get_json()
-
-        self.assertEqual(data()["members"], [])
-        with app.app_context():
-            dao.seed_demo()
-            with self.assertRaises(ValueError):
-                dao.seed_demo()
-        before = data()
-        self.assertEqual(len(before["members"]), 248)
-        self.assertEqual(change("delete", "HV_248").status_code, 200)
-        after = data()
-        self.assertEqual(len(after["members"]), 247)
-        self.assertEqual(len(after["schedule"]), 11)
-        self.assertEqual(after["month"], before["month"])
-        self.assertEqual(after["week"], before["week"])
-        self.assertEqual(change("delete", "HV_248").status_code, 404)
-        fields = dict(name="Test", phone="0988888888", months=1, registered=after["today"])
-        self.assertEqual(change("create", "HV_249", **fields).status_code, 200)
-        self.assertEqual(change("create", "HV_250", **fields).status_code, 409)
-        self.assertEqual(sum(r[5] == "Hoạt động" for r in data()["members"]), 196)
-        fields["registered"] = "01/01/2000"
-        self.assertEqual(change("update", "HV_249", **fields).status_code, 200)
-        self.assertEqual(sum(r[5] == "Hoạt động" for r in data()["members"]), 195)
-
-    # Jinja2
-    def test_admin_html(self):
-        import dao
-        self.login("admin@example.org")
-        with app.app_context():
-            dao.seed_demo()
-        home = self.client.get("/admin").text
-        self.assertIn("<b>248</b>", home)
-        self.assertIn("<b>196</b>", home)
-        self.assertIn("Nguyễn An", home)
-        listing = self.client.get("/admin?section=members&q=HV_248").text
-        self.assertIn("1 kết quả", listing)
-        self.assertNotIn("HV_247", listing)
-        for section in ("plans", "stats", "moves", "trainers", "staff", "schedule"):
-            self.assertEqual(self.client.get("/admin?section=" + section).status_code, 200)
-
-    # QTV
     def test_management(self):
-        from admin_actions import init_catalog, ROLES
-        from models import Employee, Exercise, Plan
+        from admin_actions import init_catalog
+        from models import Exercise, Plan
         with app.app_context():
             init_catalog()
         self.login("admin@example.org")
@@ -124,23 +71,6 @@ class LoginTest(unittest.TestCase):
 
         def submit(section, **values):
             return self.client.post("/admin/manage/" + section, data=dict(csrf_token=token, **values))
-
-        for section, role in ROLES.items():
-            info = dict(code="NV_01", name="Minh", email="minh@example.org", phone="0981123456")
-            self.assertEqual(submit(section, action="create", **info).status_code, 400)
-            result = submit(section, action="create", password="new-secret", confirm="new-secret",
-                            role="admin", **info)
-            self.assertEqual(result.status_code, 200)
-            self.assertIn(info["email"], self.client.get("/admin?section=" + section).text)
-            with app.app_context():
-                self.assertEqual(Employee.query.one().user.role, role)
-            info["name"] = "Minh Anh"
-            self.assertEqual(submit(section, action="update", **info).status_code, 200)
-            self.assertEqual(submit("cashiers" if section == "staff" else "staff",
-                                    action="delete", code="NV_01").status_code, 400)
-            self.assertEqual(submit(section, action="delete", code="NV_01").status_code, 200)
-            with app.app_context():
-                self.assertFalse(User.query.filter_by(email=info["email"]).first())
 
         self.assertEqual(submit("plans", action="update", code="GT_01", price=-1).status_code, 400)
         self.assertEqual(submit("plans", action="update", code="GT_01", price=640000).status_code, 200)
@@ -154,24 +84,6 @@ class LoginTest(unittest.TestCase):
             self.assertEqual(db.session.get(Exercise, "BT_021").status, move["status"])
         self.assertEqual(submit("moves", action="delete", code="BT_021").status_code, 200)
 
-    def test_member_account(self):
-        from models import MemberInfo
-        self.login("admin@example.org")
-        data = dict(csrf_token=self.token("/admin"), code="HV_777", action="create", name="An",
-                    phone="0988234567", email="an@example.org", months=3, registered="01/01/2025",
-                    gender="Nam", birth_year=2000, password="member123", confirm="member123")
-        self.assertEqual(self.client.post("/admin/members", data=data).status_code, 200)
-        self.assertIn("an@example.org", self.client.get("/admin?section=members").text)
-        with app.app_context():
-            self.assertEqual(MemberInfo.query.one().user.role, UserRole.MEMBER)
-        data.update(action="update", email="admin@example.org")
-        self.assertEqual(self.client.post("/admin/members", data=data).status_code, 409)
-        data.update(action="delete")
-        self.assertEqual(self.client.post("/admin/members", data=data).status_code, 200)
-        with app.app_context():
-            self.assertFalse(User.query.filter_by(email="an@example.org").first())
-            self.assertTrue(User.query.filter_by(email="admin@example.org").first())
-
     def test_profile(self):
         self.login("admin@example.org")
         data = dict(csrf_token=self.token("/admin"), email="new@example.org", phone="0912345678",
@@ -181,3 +93,62 @@ class LoginTest(unittest.TestCase):
         self.assertEqual(self.client.post("/admin/manage/profile", data=data).status_code, 200)
         self.client.post("/logout", data=dict(csrf_token=data["csrf_token"]))
         self.assertEqual(self.login("new@example.org", "changed123").location, "/admin")
+
+    def test_admin_scope(self):
+        self.login("admin@example.org")
+        for section in ["stats", "plans", "moves", "rules"]:
+            self.assertEqual(self.client.get("/admin?section=" + section).status_code, 200)
+        token = self.token("/admin")
+        for section in ["members", "staff", "trainers", "schedule", "cashiers"]:
+            self.assertEqual(self.client.get("/admin?section=" + section).status_code, 404)
+            result = self.client.post("/admin/manage/" + section, data=dict(csrf_token=token))
+            self.assertEqual(result.status_code, 404)
+        self.assertEqual(self.client.post("/admin/members", data=dict(csrf_token=token)).status_code, 404)
+        self.assertEqual(self.client.get("/admin/data").status_code, 404)
+
+    def test_statistics(self):
+        from datetime import date
+        from unittest.mock import patch
+        from models import Member, Payment
+        import dao
+        with app.app_context(), patch("dao.today_vn", return_value=date(2026, 2, 28)):
+            for i, start in enumerate([date(2025, 12, 1), date(2026, 1, 31), date(2026, 2, 1)]):
+                db.session.add(Member(code=str(i), phone=str(i), name="An",
+                                      registered=start, months=1))
+                db.session.add(Payment(amount=500000, paid_on=start))
+            db.session.commit()
+            result = dao.monthly_report(2026)
+            self.assertEqual(result["active"], 1)
+            self.assertEqual(result["registrations"], [1, 1] + [0]*10)
+            self.assertEqual(result["revenue"], [500000, 500000] + [0]*10)
+            self.assertEqual(dao.monthly_report(2025)["revenue"][11], 500000)
+            self.login("admin@example.org")
+            self.assertIn("1.000.000 ₫", self.client.get("/admin?section=stats&year=2026").text)
+
+    def test_weekly_limit(self):
+        from datetime import date, time
+        from models import Member, TrainingRule, Workout
+        self.login("admin@example.org")
+        token = self.token("/admin")
+        for n in [1, 0, 8, "abc"]:
+            self.client.post("/admin/rules", data=dict(csrf_token=token, max_days=n))
+        with app.app_context():
+            self.assertEqual(TrainingRule.weekly_limit(), 1)
+            db.session.add(Member(code="A", phone="0901234567", name="An",
+                                  registered=date(2026, 1, 1), months=12))
+            db.session.commit()
+
+            def book(day, hour, status="Đã xác nhận"):
+                db.session.add(Workout(member_code="A", day=date(2026, 1, day),
+                                       starts=time(hour), trainer="B", status=status))
+
+            book(5, 8)
+            book(5, 9)
+            book(6, 10, "Đã hủy")
+            book(12, 8)
+            db.session.commit()
+            book(11, 8)
+            with self.assertRaises(ValueError):
+                db.session.commit()
+            db.session.rollback()
+            self.assertEqual(Workout.query.count(), 4)

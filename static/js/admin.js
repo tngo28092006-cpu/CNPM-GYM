@@ -42,7 +42,8 @@ document.addEventListener("keydown", (e) => {
 document.querySelectorAll(".filters select").forEach((select) => {
   select.onchange = () => select.form.requestSubmit();
 });
-$(".search input[type=search]").onsearch = (event) => {
+const search = $(".search input[type=search]");
+if (search) search.onsearch = (event) => {
   if (!event.target.value) event.target.form.requestSubmit();
 };
 

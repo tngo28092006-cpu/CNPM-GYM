@@ -1,0 +1,18 @@
+{# Quy định #}
+<form method="post" action="{{ url_for('save_rule') }}" class="card p-4 col-xl-7">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+        <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
+    {% endfor %}
+    <label class="form-label fw-bold" for="max_days">Số ngày tập tối đa mỗi tuần</label>
+    <select class="form-select" name="max_days" id="max_days">
+        {% for n in range(1, 8) %}
+            <option value="{{ n }}" {% if n == max_days %}selected{% endif %}>{{ n }} ngày</option>
+        {% endfor %}
+    </select>
+    <p class="text-body-secondary mt-3">
+        Tuần tính từ thứ Hai đến Chủ nhật. Nhiều buổi trong cùng ngày chỉ tính một ngày.
+        Buổi đã hủy không tính vào giới hạn. Lịch đã xếp được giữ nguyên.
+    </p>
+    <button class="btn btn-primary align-self-start">Lưu quy định</button>
+</form>

@@ -1,7 +1,8 @@
 from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone, time
 from werkzeug.security import check_password_hash
-from models import User, db, Member, Workout, Payment
+from models import User, db, Member, Workout, Payment, TrainingRule
+from sqlalchemy import event, inspect
 
 
 # Đăng nhập
@@ -37,37 +38,6 @@ def expiry(start, months):
     return date(year, month, min(start.day, monthrange(year, month)[1]))
 
 
-# Tổng quan
-def dashboard():
-    today = today_vn()
-    members = []
-    for m in Member.query.order_by(Member.registered.desc(), Member.code.desc()):
-        active = m.registered <= today < expiry(m.registered, m.months)
-        members.append([m.code, m.name, m.phone, f"{m.months} tháng",
-                        m.registered.strftime("%d/%m/%Y"), "Hoạt động" if active else "Hết hạn"])
-
-    schedule = schedule_for(today)
-    start = today - timedelta(days=6)
-    first = today.replace(day=1)
-    daily = dict(db.session.query(Payment.paid_on, db.func.sum(Payment.amount))
-                 .filter(Payment.paid_on.between(min(start, first), today))
-                 .group_by(Payment.paid_on).all())
-    week = [start + timedelta(days=i) for i in range(7)]
-    return dict(members=members, schedule=schedule, today=today.strftime("%d/%m/%Y"),
-                month=int(sum(v for d, v in daily.items() if d >= first)),
-                week=[[d.strftime("%d/%m"), int(daily.get(d, 0))] for d in week])
-
-
-# Lịch tập
-def schedule_for(day):
-    sessions = (db.session.query(Workout, Member.name)
-                .join(Member, Member.code == Workout.member_code)
-                .filter(Workout.day == day, Workout.status != "Đã hủy")
-                .order_by(Workout.starts, Workout.id))
-    return [[w.starts.strftime("%H:%M"), name, w.trainer, w.status] for w, name in sessions]
-
-
-
 # Dữ liệu mẫu
 def seed_demo():
     if Member.query.first() or Workout.query.first() or Payment.query.first():
@@ -89,3 +59,56 @@ def seed_demo():
         db.session.add(Payment(paid_on=today-timedelta(days=i), amount=amount,
                                member_code=f"HV_{248-i}"))
     db.session.commit()
+
+
+# Giới hạn ngày tập theo hội viên
+@event.listens_for(db.session, "after_flush")
+def check_training_days(session, context):
+    workouts = []
+    for item in session.new.union(session.dirty):
+        if not isinstance(item, Workout) or item.status == "Đã hủy":
+            continue
+        # Chỉ kiểm tra khi thêm, chuyển ngày, đổi hội viên hoặc khôi phục buổi tập.
+        fields = inspect(item).attrs
+        if (item in session.new or fields.day.history.has_changes()
+                or fields.member_code.history.has_changes()
+                or "Đã hủy" in fields.status.history.deleted):
+            workouts.append(item)
+    if not workouts:
+        return
+
+    limit = TrainingRule.weekly_limit()
+    if limit == 7:
+        return
+
+    for workout in workouts:
+        monday = workout.day - timedelta(days=workout.day.weekday())
+        next_monday = monday + timedelta(days=7)
+        days = session.query(Workout.day).filter(
+            Workout.member_code == workout.member_code,
+            Workout.day >= monday, Workout.day < next_monday,
+            Workout.status != "Đã hủy"
+        ).distinct().count()
+        if days > limit:
+            raise ValueError(f"Mỗi hội viên được tập tối đa {limit} ngày/tuần.")
+
+
+# Thống kê
+def monthly_report(year):
+    today = today_vn()
+    registrations = [0] * 12
+    revenue = [0] * 12
+    active = 0
+    for start, months in db.session.query(Member.registered, Member.months):
+        if start.year == year and start <= today:
+            registrations[start.month - 1] += 1
+        if start <= today < expiry(start, months):
+            active += 1
+
+    first = date(year, 1, 1)
+    last = min(today, date(year, 12, 31))
+    for day, amount in db.session.query(Payment.paid_on, Payment.amount).filter(
+            Payment.paid_on.between(first, last)):
+        revenue[day.month - 1] += amount
+
+    return dict(registrations=registrations, revenue=revenue, active=active)
