@@ -3,10 +3,10 @@
 {% set percent = (100 * active / total_members)|round(1) if total_members else 0 %}
 {# Tổng quan #}
 <div class="cards">
-  <article class="metric"><a href="{{ url_for('admin', section='members') }}"><i data-icon="people"></i>Tổng hội viên<b>{{ data.members|length }}</b>Tất cả hội viên</a></article>
-  <article class="metric"><a href="{{ url_for('admin', section='members', f5='Hoạt động') }}"><i data-icon="pulse"></i>Đang hoạt động<b>{{ active }}</b>Gói tập còn hạn</a></article>
-  <article class="metric"><a href="{{ url_for('admin', section='schedule') }}"><i data-icon="calendar"></i>Lịch tập hôm nay<b>{{ data.schedule|length }}</b>Buổi tập đã lên lịch</a></article>
-  <article class="metric"><a href="{{ url_for('admin', section='stats') }}"><i data-icon="wallet"></i>Doanh thu tháng<b>{{ money(data.month) }}</b>Tháng {{ today[3:] }}</a></article>
+  <article class="metric"><a href="{{ url_for('admin', section='members') }}"><i class="bi bi-people" aria-hidden="true"></i>Tổng hội viên<b>{{ data.members|length }}</b>Tất cả hội viên</a></article>
+  <article class="metric"><a href="{{ url_for('admin', section='members', f5='Hoạt động') }}"><i class="bi bi-activity" aria-hidden="true"></i>Đang hoạt động<b>{{ active }}</b>Gói tập còn hạn</a></article>
+  <article class="metric"><a href="{{ url_for('admin', section='schedule') }}"><i class="bi bi-calendar3" aria-hidden="true"></i>Lịch tập hôm nay<b>{{ data.schedule|length }}</b>Buổi tập đã lên lịch</a></article>
+  <article class="metric"><a href="{{ url_for('admin', section='stats') }}"><i class="bi bi-wallet2" aria-hidden="true"></i>Doanh thu tháng<b>{{ money(data.month) }}</b>Tháng {{ today[3:] }}</a></article>
 </div>
 <div class="insights">
   {% include 'admin/chart.html' %}

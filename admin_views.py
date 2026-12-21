@@ -10,14 +10,14 @@ import dao
 # QTV
 SECTIONS = {
     "home": ("Tổng quan", "grid", "Chào mừng trở lại! Theo dõi tình hình phòng tập của bạn."),
-    "members": ("Hội viên", "user", "Tìm, lọc và quản lý thông tin hội viên."),
-    "trainers": ("Huấn luyện viên", "user", "Quản lý hồ sơ và tài khoản huấn luyện viên."),
-    "staff": ("Lễ tân", "user", "Danh sách nhân viên lễ tân."),
-    "cashiers": ("Thu ngân", "card", "Quản lý tài khoản thu ngân."),
-    "plans": ("Gói tập", "card", "Cập nhật giá cho bốn gói tập theo thời hạn."),
-    "stats": ("Thống kê", "chart", "Doanh thu trong 7 ngày gần nhất."),
-    "moves": ("Bài tập", "weight", "Danh mục bài tập dùng để lập kế hoạch tập luyện."),
-    "schedule": ("Lịch tập", "grid", "Tra cứu lịch theo ngày."),
+    "members": ("Hội viên", "people", "Tìm, lọc và quản lý thông tin hội viên."),
+    "trainers": ("Huấn luyện viên", "person-badge", "Quản lý hồ sơ và tài khoản huấn luyện viên."),
+    "staff": ("Lễ tân", "person-vcard", "Danh sách nhân viên lễ tân."),
+    "cashiers": ("Thu ngân", "wallet2", "Quản lý tài khoản thu ngân."),
+    "plans": ("Gói tập", "credit-card", "Cập nhật giá cho bốn gói tập theo thời hạn."),
+    "stats": ("Thống kê", "bar-chart-line", "Doanh thu trong 7 ngày gần nhất."),
+    "moves": ("Bài tập", "activity", "Danh mục bài tập dùng để lập kế hoạch tập luyện."),
+    "schedule": ("Lịch tập", "calendar3", "Tra cứu lịch theo ngày."),
 }
 
 HEADERS = {

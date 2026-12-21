@@ -101,15 +101,11 @@ button:disabled {
 .row {
   justify-content: space-between;
 }
-svg {
-  display: block;
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
+.bi {
+  display: inline-flex;
+  font-size: 20px;
+  line-height: 1;
+  flex-shrink: 0;
 }
 :focus-visible {
   outline: 3px solid #559aff;
@@ -472,8 +468,8 @@ header button {
   padding: 9px 14px;
   font-weight: 600;
 }
-#today svg {
-  width: 17px;
+#today .bi {
+  font-size: 17px;
 }
 #shade {
   display: none;

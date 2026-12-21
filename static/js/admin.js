@@ -47,7 +47,7 @@ document.addEventListener("keydown", (e) => {
 });
 function theme(dark) {
   document.body.classList.toggle("dark", dark);
-  $("#theme").innerHTML = icon(dark ? "sun" : "moon");
+  $("#theme").querySelector("i").className = dark ? "bi bi-sun" : "bi bi-moon-stars";
   $("#theme").ariaLabel = dark ? "Chế độ sáng" : "Chế độ tối";
 }
 theme(localStorage.theme === "dark");

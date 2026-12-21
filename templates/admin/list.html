@@ -14,7 +14,7 @@
     </select>
   {% endfor %}
   {% if section in roles or section in ('members','moves') %}
-    <button class="save" data-open="create"><i data-icon="plus"></i>Thêm {{ label|lower }}</button>
+    <button class="save" data-open="create"><i class="bi bi-plus-lg" aria-hidden="true"></i>Thêm {{ label|lower }}</button>
   {% endif %}
 </div>
 <div class="scroll directory"><table>
