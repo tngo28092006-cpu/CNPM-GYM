@@ -3,14 +3,11 @@
 {% block body %}
 {# Đăng nhập #}
 <main class="login">
-<section class="photo">
-<div class="logo"><i data-icon="weight"></i>NPT<span>Gym</span></div>
-
-<h2>Quản lý dễ dàng.<br><span>Tập luyện hiệu quả.</span></h2>
-</section>
 <form class="signin" method="post">
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<h1>Đăng nhập</h1><p>Chào mừng bạn trở lại NPTGym!</p>
+<div class="logo">NPT<span>Gym</span></div>
+<h1>Chào mừng trở lại!</h1>
+<p>Đăng nhập để tiếp tục sử dụng NPTGym.</p>
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 <label for="username">Email hoặc số điện thoại</label><div class="field"><i data-icon="user"></i><input aria-label="Email hoặc Số di động" placeholder="Nhập email hoặc số điện thoại" id="username" name="username" autocomplete="username" value="{{ request.form.get('username','') }}" required></div>
 <label for="password">Mật khẩu</label><div class="field"><i data-icon="lock"></i><input aria-label="Mật khẩu" placeholder="Nhập mật khẩu" id="password" name="password" type="password" autocomplete="current-password" required><button type="button" id="eye" tabindex="-1" aria-label="Hiện mật khẩu" data-icon="eye"></button></div>
@@ -19,15 +16,17 @@
 <div class="row"><label><input type="checkbox" name="remember"> Ghi nhớ đăng nhập</label>
 <button type="button" data-tip="Vui lòng liên hệ quản trị viên phòng tập để được cấp lại mật khẩu.">Quên mật khẩu?</button></div>
 </div>
-<strong>Hoặc</strong>
-<button class="primary new" type="button" data-tip="Đăng ký trực tuyến chưa mở. Vui lòng đăng ký tại quầy lễ tân.">Hướng dẫn đăng ký</button>
-</form></main>
+<div class="signup">Chưa có tài khoản?
+<button class="new" type="button" data-tip="Đăng ký trực tuyến chưa mở. Vui lòng đăng ký tại quầy lễ tân.">Đăng ký ngay</button></div>
+</form>
+<button type="button" id="login-theme" aria-label="Chế độ tối" data-icon="moon"></button>
+</main>
 <footer>
   <div class="row">
     <span style="font-weight: bold;">Điều khoản</span>
     <span style="font-weight: bold;">Bảo mật</span>
     <span style="font-weight: bold;">Liên hệ hỗ trợ</span>
   </div>
-  <span>© 2026 NPTGym. Kết nối đam mê, nâng tầm trải nghiệm.</span>
+  <span>© 2026 NPTGym</span>
 </footer>
 {% endblock %}

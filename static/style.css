@@ -192,32 +192,42 @@ input::placeholder {
 }
 /* Đăng nhập */
 body:has(.login) {
-  background: white;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
+  background:
+    radial-gradient(ellipse 50% 70% at 0 0, #cde4ff, transparent),
+    radial-gradient(ellipse 50% 65% at 100% 95%, #d4e8ff, transparent), #f6f9fd;
+}
+body.dark:has(.login) {
+  background:
+    radial-gradient(ellipse at top left, #163660, transparent 60%), var(--bg);
 }
 .login {
-  flex: 1;
   display: grid;
-  grid-template-columns: 51% 49%;
+  place-items: center;
+  flex: 1;
+  padding: 32px 16px;
 }
-.photo {
-  position: relative;
-  isolation: isolate;
-  background: #020616;
-  overflow: hidden;
-  color: #fff;
-  padding: clamp(28px, 6vh, 78px) 5.4vw;
-}
-.photo:before {
-  content: "";
+#login-theme {
   position: absolute;
-  inset: 17% 0 0;
-  z-index: -1;
-  background:
-    linear-gradient(#020616 0%, #020616c9 15%, transparent 50%),
-    url(gym.webp) center 56% / cover;
+  top: 20px;
+  right: 24px;
+  width: 46px;
+  background: var(--panel);
+  box-shadow: 0 3px 14px #13295516;
+  border: 1px solid var(--border);
+}
+.signin {
+  width: min(100%, 520px);
+  min-width: 0;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--panel);
+  box-shadow:
+    0 12px 34px #163c7610,
+    0 4px 10px #163c7609;
 }
 .logo,
 .brand {
@@ -227,38 +237,25 @@ body:has(.login) {
   line-height: 1;
 }
 .logo {
-  font-size: clamp(29px, 3vw, 54px);
+  justify-content: center;
   gap: 0;
+  font-size: 44px;
+  letter-spacing: -2px;
+  margin-bottom: 26px;
 }
-.logo svg {
-  width: 1.4em;
-  height: 1.4em;
-  margin-right: 12px;
-  transform: rotate(-12deg);
-}
-.photo span,
-.logo i {
-  color: #4fc4ff;
-}
-.photo h2 {
-  margin-top: 6vh;
-  font-size: min(4vw, 6.3vh);
-  line-height: 1.18;
-  letter-spacing: -0.04em;
-}
-.signin {
-  width: min(440px, 82%);
-  margin: auto;
-  padding: 36px 0;
+.logo span,
+.new {
+  color: var(--blue);
 }
 .signin h1 {
-  font-size: clamp(30px, 3vw, 42px);
-  letter-spacing: -1.3px;
+  text-align: center;
+  font-size: clamp(24px, 4vw, 34px);
 }
 .signin h1 + p {
+  text-align: center;
   color: var(--muted);
+  margin: 6px 0 26px;
   font-size: 16px;
-  margin: 7px 0 30px;
 }
 .signin > label,
 dialog label {
@@ -307,31 +304,17 @@ header > button {
   font-size: 16px;
   box-shadow: 0 6px 16px #135ced24;
 }
-strong {
+.signup {
   display: flex;
   align-items: center;
-  gap: 16px;
-  font-weight: 400;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 12px;
   color: var(--muted);
-  font-size: 13px;
-  margin: 21px 0;
-}
-strong:before,
-strong:after {
-  content: "";
-  flex: 1;
-  background: var(--border);
-  height: 1px;
 }
 .new {
-  box-shadow: none;
-  border: 1px solid var(--border);
-  background: white;
-  color: var(--blue);
-}
-.new:hover {
-  background: var(--soft);
-  color: var(--blue);
+  padding: 0 2px;
 }
 footer .row {
   flex-wrap: wrap;
@@ -926,27 +909,21 @@ dialog[id^="delete"] .save {
 }
 @media (max-width: 740px) {
   .login {
-    display: block;
+    padding: 72px 12px 22px;
   }
-  .photo {
-    padding: 24px 7vw;
-    min-height: 138px;
-  }
-  .photo:before {
-    inset: 0;
-    background:
-      linear-gradient(90deg, #020616e6, transparent),
-      url(gym.webp) center 65% / cover;
-  }
-  .photo h2 {
-    display: none;
+  #login-theme {
+    top: 14px;
+    right: 14px;
   }
   .signin {
-    width: min(88%, 440px);
-    padding: 28px 0;
+    padding: 24px 18px;
   }
-  .signin h1 + p {
-    margin-bottom: 20px;
+  .signin h1 + p,
+  .signup {
+    font-size: 14px;
+  }
+  .logo {
+    font-size: 38px;
   }
   .signin .row {
     font-size: 13px;
@@ -1135,13 +1112,31 @@ dialog[id^="delete"] .save {
   }
 }
 @media (min-width: 741px) and (max-height: 760px) {
-  .signin {
-    padding: 16px 0;
+  .login {
+    padding: 14px;
   }
-  .photo h2 {
-    margin-top: 4vh;
+  .signin {
+    padding: 21px 32px;
+  }
+  .logo {
+    margin-bottom: 16px;
+    font-size: 38px;
   }
   .signin h1 + p {
-    margin-bottom: 18px;
+    margin-bottom: 16px;
+  }
+  .signin .row {
+    margin: 6px 0 12px;
+  }
+  footer {
+    padding-block: 12px;
+  }
+}
+@media (max-width: 375px) {
+  .signin .row {
+    flex-wrap: wrap;
+  }
+  .signup {
+    font-size: 13px;
   }
 }

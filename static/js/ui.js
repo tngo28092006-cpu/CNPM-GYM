@@ -64,3 +64,18 @@ if (eye) {
 // Hội viên
 
 // HLV
+
+const loginTheme = $("#login-theme");
+if (loginTheme) {
+  function setLoginTheme(dark) {
+    document.body.classList.toggle("dark", dark);
+    loginTheme.innerHTML = icon(dark ? "sun" : "moon");
+    loginTheme.setAttribute("aria-label", dark ? "Chế độ sáng" : "Chế độ tối");
+  }
+  setLoginTheme(localStorage.theme === "dark");
+  loginTheme.onclick = () => {
+    const dark = !document.body.classList.contains("dark");
+    setLoginTheme(dark);
+    localStorage.theme = dark ? "dark" : "light";
+  };
+}
