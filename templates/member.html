@@ -1,0 +1,15 @@
+{% extends "portal.html" %}
+{% block content %}
+<section class="card p-4 mx-auto col-lg-7">
+    <small>{{ member.code }}</small>
+    <h1 class="mb-3">{{ member.name }}</h1>
+    <p>Ngày đăng ký {{ member.registered.strftime('%d/%m/%Y') }}</p>
+    {% if member.months %}
+        <p>{{ 'Gói còn hạn' if active else 'Gói đã hết hạn' }} · Ngày hết hạn {{ end.strftime('%d/%m/%Y') }}</p>
+    {% endif %}
+    {% if pending %}
+        <div class="alert alert-warning">Chờ thanh toán · {{ pending.plan_name }}
+            {{ pending.months }} tháng · {{ pending.amount|money }}</div>
+    {% endif %}
+</section>
+{% endblock %}

@@ -125,3 +125,21 @@ class TrainingRule(db.Model):
     def weekly_limit():
         rule = db.session.get(TrainingRule, 1)
         return rule.max_days if rule else 7
+
+
+# Phiếu chờ thanh toán trở thành hóa đơn khi có payment_id
+class Invoice(db.Model):
+    __tablename__ = "gym_invoices"
+    id = db.Column(db.Integer, primary_key=True)
+    member_code = db.Column(db.ForeignKey("gym_members.code"), nullable=False, index=True)
+    member = db.relationship(Member)
+    member_name = db.Column(db.String(80), nullable=False)
+    plan_name = db.Column(db.String(80), nullable=False)
+    months = db.Column(db.Integer, nullable=False)
+    amount = db.Column(db.BigInteger, nullable=False)
+    created = db.Column(db.Date, nullable=False)
+    payment_id = db.Column(db.ForeignKey("gym_payments.id"), unique=True)
+    confirmed_by = db.Column(db.String(128))
+    valid_until = db.Column(db.Date)
+    # Chỉ một phiếu chờ cho mỗi hội viên, đặt NULL khi đã thu tiền.
+    pending_code = db.Column(db.String(32), unique=True)

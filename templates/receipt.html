@@ -1,0 +1,24 @@
+{% extends "portal.html" %}
+{% block content %}
+<article class="card mx-auto p-4 col-lg-7">
+    <div class="text-primary fw-bold mb-2">NPTGym · HD_{{ '%04d'|format(payment.id) }}</div>
+    <h1>Hóa đơn thanh toán</h1>
+    <p class="text-success mt-2">Đã thu ngày {{ payment.paid_on.strftime('%d/%m/%Y') }}</p>
+    <p>Hội viên <strong>{{ invoice.member_name if invoice else member.name if member else 'Hồ sơ cũ' }}</strong>
+       {{ payment.member_code or '' }}</p>
+    {% if invoice %}
+        <p>Gói tập <strong>{{ invoice.plan_name }} · {{ invoice.months }} tháng</strong></p>
+        <p>Ngày hết hạn {{ invoice.valid_until.strftime('%d/%m/%Y') }}</p>
+        <p class="text-break">Lễ tân xác nhận · {{ invoice.confirmed_by }}</p>
+    {% else %}
+        <p>Giao dịch cũ chưa lưu thông tin gói và người xác nhận.</p>
+    {% endif %}
+    <div class="border-top py-3 d-flex justify-content-between align-items-center">
+        Tổng đã thu <strong class="fs-4">{{ payment.amount|money }}</strong>
+    </div>
+    <div class="d-flex gap-2 d-print-none">
+        <a href="{{ url_for('cashier') }}" class="btn btn-outline-secondary">Lịch sử</a>
+        <button class="btn btn-primary" onclick="window.print()">In hóa đơn</button>
+    </div>
+</article>
+{% endblock %}

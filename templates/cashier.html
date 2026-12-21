@@ -1,0 +1,42 @@
+{% extends "portal.html" %}
+{% block content %}
+<h1>Lịch sử thanh toán</h1>
+<p class="mt-2 text-body-secondary">Các khoản đã thu, mới nhất ở trên.</p>
+<section class="card p-3 p-md-4">
+    <form class="d-flex flex-wrap gap-2 mb-3">
+        <input class="form-control flex-grow-1 w-auto" type="search" name="q" value="{{ query }}"
+               placeholder="Tên, mã hội viên hoặc SĐT" aria-label="Tìm hội viên">
+        <button class="btn btn-primary"><i class="bi bi-search"></i>Tìm</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('cashier') }}">{{ 'Xem tất cả' if query else 'Làm mới' }}</a>
+    </form>
+    <div class="table-responsive directory">
+        <table class="table align-middle">
+            <thead><tr><th>Hóa đơn</th><th>Ngày thu</th><th>Hội viên</th><th>Gói tập</th><th>Số tiền</th><th></th></tr></thead>
+            <tbody>
+            {% for payment, invoice, member in history.items %}
+                <tr>
+                    <td data-label="Hóa đơn">HD_{{ '%04d'|format(payment.id) }}</td>
+                    <td data-label="Ngày thu">{{ payment.paid_on.strftime('%d/%m/%Y') }}</td>
+                    <td data-label="Hội viên">
+                        <a href="{{ url_for('cashier', q=payment.member_code) }}">
+                            {{ invoice.member_name if invoice else member.name if member else 'Hồ sơ cũ' }}
+                            <small>{{ payment.member_code or '' }}</small>
+                        </a>
+                    </td>
+                    <td data-label="Gói tập">{{ invoice.plan_name if invoice else '—' }}</td>
+                    <td data-label="Số tiền" class="fw-bold">{{ payment.amount|money }}</td>
+                    <td class="actions"><a class="btn btn-outline-primary" href="{{ url_for('receipt', payment_id=payment.id) }}">Xem hóa đơn</a></td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="text-center py-4">Không có giao dịch phù hợp.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="d-flex gap-3 align-items-center">
+        <small>{{ history.total }} giao dịch</small>
+        {% if history.has_prev %}<a href="{{ url_for('cashier', q=query, page=history.prev_num) }}">Trang trước</a>{% endif %}
+        {% if history.has_next %}<a href="{{ url_for('cashier', q=query, page=history.next_num) }}">Trang sau</a>{% endif %}
+    </div>
+</section>
+{% endblock %}

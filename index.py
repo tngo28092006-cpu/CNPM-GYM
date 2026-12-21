@@ -1,4 +1,5 @@
 import os
+import re
 from sqlalchemy.exc import IntegrityError
 import secrets
 import click
@@ -8,9 +9,10 @@ from flask_login import LoginManager, current_user, login_required, login_user, 
 from flask_wtf.csrf import CSRFProtect
 from werkzeug.security import generate_password_hash
 import dao
+import billing
 import admin_views
 import admin_actions
-from models import db, User, UserRole, TrainingRule
+from models import db, User, UserRole, TrainingRule, Member, MemberInfo, Invoice, Payment, Plan
 
 # Cấu hình
 load_dotenv()
@@ -21,6 +23,7 @@ app.config.update(
     SESSION_COOKIE_SAMESITE="Lax",
     REMEMBER_COOKIE_SAMESITE="Lax",
 )
+app.add_template_filter(admin_views.money, "money")
 db.init_app(app)
 CSRFProtect(app)
 login = LoginManager(app)
@@ -49,20 +52,57 @@ def init_admin(email, phone, password):
     click.echo("Đã tạo quản trị viên.")
 
 
+# Tạo tài khoản nhân viên
+@app.cli.command("init-staff")
+@click.argument("role", type=click.Choice(["receptionist", "cashier"]))
+@click.option("--email", prompt="Email")
+@click.option("--phone", prompt="Số điện thoại")
+@click.password_option()
+def init_staff(role, email, phone, password):
+    email, phone = email.strip().lower(), phone.strip()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(email) > 128:
+        raise click.ClickException("Email không hợp lệ.")
+    if not re.fullmatch(r"[0-9]{9,15}", phone) or not 8 <= len(password) <= 128:
+        raise click.ClickException("Cần số điện thoại 9–15 chữ số và mật khẩu 8–128 ký tự.")
+    db.create_all()
+    admin_actions.init_catalog()
+    if Member.query.filter_by(phone=phone).first():
+        raise click.ClickException("Số điện thoại đã được sử dụng.")
+    user = User(email=email, phone=phone, role=UserRole(role),
+                password_hash=generate_password_hash(password))
+    db.session.add(user)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise click.ClickException("Email hoặc số điện thoại đã được sử dụng.")
+    click.echo("Đã tạo tài khoản " + role)
+
+
+HOME = {
+    UserRole.ADMIN: "admin",
+    UserRole.RECEPTIONIST: "reception",
+    UserRole.CASHIER: "cashier",
+    UserRole.MEMBER: "member_home",
+}
+
+
 # Đăng nhập
 @app.route("/login", methods=["GET", "POST"])
 @app.route("/", methods=["GET", "POST"])
 def login_view():
-    if current_user.is_authenticated:
-        return redirect(url_for("admin"))
+    if current_user.is_authenticated and current_user.role in HOME:
+        return redirect(url_for(HOME[current_user.role]))
     error = None
     if request.method == "POST":
         user = dao.auth_user(request.form.get("username", ""), request.form.get("password", ""))
-        if user and user.role == UserRole.ADMIN:
+        if user and user.role == UserRole.MEMBER and not MemberInfo.query.filter_by(user_id=user.id).first():
+            user = None
+        if user and user.role in HOME:
             session.clear()
             login_user(user, remember="remember" in request.form)
-            return redirect(url_for("admin"))
-        error = "Thông tin đăng nhập không đúng hoặc tài khoản chưa có quyền quản trị."
+            return redirect(url_for(HOME[user.role]))
+        error = "Thông tin đăng nhập không đúng hoặc tài khoản chưa được kích hoạt."
     return render_template("login.html", error=error)
 
 
@@ -136,13 +176,97 @@ def logout():
     return redirect(url_for("login_view"))
 
 
+@app.after_request
+def private_pages(response):
+    if request.endpoint in ("reception", "cashier", "receipt", "member_home"):
+        response.cache_control.no_store = True
+    return response
+
+
 # Lễ tân
+@app.route("/reception", methods=["GET", "POST"])
+@login_required
+def reception():
+    if current_user.role != UserRole.RECEPTIONIST:
+        abort(403)
+
+    if request.method == "POST":
+        try:
+            if request.form.get("action") == "register":
+                member = billing.register_member(request.form)
+            elif request.form.get("action") == "renew":
+                key = request.form.get("member", "").strip()
+                member = Member.query.filter((Member.code == key) | (Member.phone == key)).first()
+            else:
+                abort(400)
+            invoice = billing.create_invoice(member, request.form.get("plan", ""))
+            db.session.commit()
+            flash(f"Đã lập phiếu cho {invoice.member_name} ({invoice.member_code}).", "success")
+            return redirect(url_for("reception"))
+        except ValueError as error:
+            db.session.rollback()
+            flash(str(error), "danger")
+        except IntegrityError:
+            db.session.rollback()
+            flash("Trùng thông tin hội viên hoặc đã có phiếu đang chờ.", "danger")
+
+    return render_template("reception.html", role="Lễ tân", today=dao.today_vn(),
+                           plans=Plan.query.order_by(Plan.months).all(),
+                           pending=Invoice.query.options(db.joinedload(Invoice.member))
+                           .filter_by(payment_id=None).order_by(Invoice.id.desc()).all())
+
+
+@app.post("/reception/confirm/<int:invoice_id>")
+@login_required
+def confirm_payment(invoice_id):
+    if current_user.role != UserRole.RECEPTIONIST:
+        abort(403)
+    try:
+        payment_id = billing.confirm_payment(invoice_id, current_user)
+        db.session.commit()
+        flash(f"Đã thu tiền và gửi hóa đơn HD_{payment_id:04} cho Thu ngân.", "success")
+    except ValueError as error:
+        db.session.rollback()
+        flash(str(error), "danger")
+    return redirect(url_for("reception"))
+
 
 # Thu ngân
+@app.get("/cashier")
+@login_required
+def cashier():
+    if current_user.role != UserRole.CASHIER:
+        abort(403)
+    query = request.args.get("q", "").strip()
+    history = billing.history(query).paginate(per_page=15, error_out=False)
+    return render_template("cashier.html", role="Thu ngân", history=history, query=query)
+
+
+@app.get("/cashier/invoices/<int:payment_id>")
+@login_required
+def receipt(payment_id):
+    if current_user.role != UserRole.CASHIER:
+        abort(403)
+    payment = db.get_or_404(Payment, payment_id)
+    invoice = Invoice.query.filter_by(payment_id=payment_id).first()
+    member = db.session.get(Member, payment.member_code) if payment.member_code else None
+    return render_template("receipt.html", role="Thu ngân", payment=payment,
+                           invoice=invoice, member=member)
+
 
 # Hội viên
+@app.get("/member")
+@login_required
+def member_home():
+    if current_user.role != UserRole.MEMBER:
+        abort(403)
+    info = MemberInfo.query.filter_by(user_id=current_user.id).first_or_404()
+    member = db.session.get(Member, info.code)
+    end = dao.membership_end(member)
+    pending = Invoice.query.filter_by(pending_code=member.code).first()
+    return render_template("member.html", role="Hội viên", member=member, end=end,
+                           active=member.registered <= dao.today_vn() < end, pending=pending)
 
-# HLV
 
 # Khởi chạy
 if __name__ == "__main__":

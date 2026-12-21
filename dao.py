@@ -1,7 +1,7 @@
 from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone, time
 from werkzeug.security import check_password_hash
-from models import User, db, Member, Workout, Payment, TrainingRule
+from models import User, db, Member, Workout, Payment, TrainingRule, Invoice
 from sqlalchemy import event, inspect
 
 
@@ -16,17 +16,6 @@ def auth_user(username, password):
     if user and check_password_hash(user.password_hash, password):
         return user
 
-# QTV
-
-# Lễ tân
-
-# Thu ngân
-
-# Hội viên
-
-# HLV
-
-
 def today_vn():
     return datetime.now(timezone(timedelta(hours=7))).date()
 
@@ -36,6 +25,12 @@ def expiry(start, months):
     year += start.year
     month += 1
     return date(year, month, min(start.day, monthrange(year, month)[1]))
+
+
+# Hạn gói tập
+def membership_end(member):
+    end = db.session.query(db.func.max(Invoice.valid_until)).filter_by(member_code=member.code).scalar()
+    return end or expiry(member.registered, member.months)
 
 
 # Dữ liệu mẫu
@@ -99,10 +94,12 @@ def monthly_report(year):
     registrations = [0] * 12
     revenue = [0] * 12
     active = 0
-    for start, months in db.session.query(Member.registered, Member.months):
+    ends = dict(db.session.query(Invoice.member_code, db.func.max(Invoice.valid_until))
+                .group_by(Invoice.member_code).all())
+    for code, start, months in db.session.query(Member.code, Member.registered, Member.months):
         if start.year == year and start <= today:
             registrations[start.month - 1] += 1
-        if start <= today < expiry(start, months):
+        if start <= today < (ends.get(code) or expiry(start, months)):
             active += 1
 
     first = date(year, 1, 1)

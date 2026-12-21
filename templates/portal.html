@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ role }}{% endblock %}
+{% block body %}
+    <div class="bg-body-tertiary min-vh-100">
+        <div class="bg-dark text-white d-print-none">
+            <div class="container py-3 d-flex align-items-center gap-3">
+                <strong class="fs-4 fst-italic">NPT<span class="text-info">Gym</span></strong>
+                <span class="border-start ps-3">{{ role }}</span>
+                <form class="ms-auto" action="{{ url_for('logout') }}" method="post">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-outline-light btn-sm" aria-label="Đăng xuất">
+                        <i class="bi bi-box-arrow-right"></i><span class="d-none d-sm-inline">Đăng xuất</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+        <main class="container py-4">
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+                <div role="alert" class="alert alert-{{ category }}">{{ message }}</div>
+            {% endfor %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+{% endblock %}

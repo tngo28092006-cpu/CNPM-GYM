@@ -43,7 +43,7 @@ class LoginTest(unittest.TestCase):
 
     def test_rejected(self):
         for role in UserRole:
-            if role != UserRole.ADMIN:
+            if role in (UserRole.MEMBER, UserRole.TRAINER):
                 self.assertIn('role="alert"', self.login(role.value+"@example.org").text)
         self.assertIn('role="alert"', self.login("admin@example.org", "wrong").text)
         self.assertEqual(self.client.get("/admin").status_code, 302)
@@ -152,3 +152,92 @@ class LoginTest(unittest.TestCase):
                 db.session.commit()
             db.session.rollback()
             self.assertEqual(Workout.query.count(), 4)
+
+    def test_counter(self):
+        import dao
+        from admin_actions import init_catalog
+        from models import Invoice, Payment, Plan, Member, MemberInfo
+
+        with app.app_context():
+            init_catalog()
+        self.assertEqual(self.login("receptionist@example.org").location, "/reception")
+        token = self.token("/reception")
+        data = dict(csrf_token=token, action="register", name="Hà Mai", email="mai@test.vn",
+                    phone="0901122334", gender="Nữ", birth_year=2000, password="testpass1",
+                    confirm="testpass1", plan="GT_01", amount=1, role="admin")
+        self.assertEqual(self.client.get("/cashier").status_code, 403)
+        self.assertEqual(self.client.get("/admin").status_code, 403)
+        self.client.post("/reception", data={**data, "plan": "bad"})
+        with app.app_context():
+            self.assertEqual(Member.query.count(), 0)
+            self.assertIsNone(User.query.filter_by(email=data["email"]).first())
+        self.assertEqual(self.client.post("/reception", data=data).status_code, 302)
+        self.assertIn("đã được sử dụng", self.client.post("/reception", data=data).text)
+        with app.app_context():
+            info = MemberInfo.query.one()
+            self.assertEqual(info.user.role, UserRole.MEMBER)
+            invoice = Invoice.query.one()
+            code = invoice.member_code
+            path = f"/reception/confirm/{invoice.id}"
+            year = dao.today_vn().year
+            self.assertEqual(dao.monthly_report(year)["active"], 0)
+            self.assertEqual(Payment.query.count(), 0)
+            db.session.get(Plan, "GT_01").price = 900000
+            db.session.commit()
+
+        self.client.post("/logout", data=dict(csrf_token=token))
+        self.assertEqual(self.login("cashier@example.org").location, "/cashier")
+        token = self.token("/cashier")
+        self.assertNotIn("Hà Mai", self.client.get("/cashier").text)
+        self.assertEqual(self.client.post(path, data=dict(csrf_token=token)).status_code, 403)
+        self.assertEqual(self.client.get("/reception").status_code, 403)
+        self.client.post("/logout", data=dict(csrf_token=token))
+        self.login("receptionist@example.org")
+        token = self.token("/reception")
+        for _ in range(2):
+            self.client.post(path, data=dict(csrf_token=token, amount=1))
+        with app.app_context():
+            payment = Payment.query.one()
+            self.assertEqual(payment.amount, 500000)
+            self.assertEqual(Invoice.query.one().payment_id, payment.id)
+            self.assertEqual(dao.monthly_report(year)["active"], 1)
+            self.assertEqual(sum(dao.monthly_report(year)["revenue"]), 500000)
+            first_end = dao.membership_end(Member.query.one())
+
+        self.client.post("/reception", data=dict(csrf_token=token, action="renew", member=code, plan="GT_01"))
+        with app.app_context():
+            next_id = Invoice.query.filter_by(pending_code=code).one().id
+        self.client.post(f"/reception/confirm/{next_id}", data=dict(csrf_token=token))
+        with app.app_context():
+            self.assertEqual(dao.membership_end(Member.query.one()), dao.expiry(first_end, 1))
+            self.assertEqual(Payment.query.count(), 2)
+        self.client.post("/logout", data=dict(csrf_token=token))
+        self.login("cashier@example.org")
+        history = self.client.get("/cashier?q=" + code).text
+        self.assertIn("500.000 ₫", history)
+        self.assertIn("900.000 ₫", history)
+        self.assertNotIn("500.000 ₫", self.client.get("/cashier?q=unknown").text)
+        self.assertIn("receptionist@example.org", self.client.get("/cashier/invoices/1").text)
+        self.client.post("/logout", data=dict(csrf_token=self.token("/cashier")))
+        self.assertEqual(self.login(data["phone"], "testpass1").location, "/member")
+        self.assertIn("Gói còn hạn", self.client.get("/member").text)
+        self.assertEqual(self.client.get("/cashier/invoices/1").status_code, 403)
+
+    def test_old_payment(self):
+        import dao
+        from models import Payment
+        with app.app_context():
+            db.session.add(Payment(paid_on=dao.today_vn(), amount=300000, member_code="HV_001"))
+            db.session.commit()
+        self.login("cashier@example.org")
+        self.assertIn("300.000 ₫", self.client.get("/cashier?q=HV_001").text)
+        self.assertIn("Giao dịch cũ", self.client.get("/cashier/invoices/1").text)
+        self.assertEqual(self.client.get("/cashier/invoices/2").status_code, 404)
+
+    def test_staff_creation(self):
+        for i, role in enumerate(["receptionist", "cashier"]):
+            args = ["init-staff", role, "--email", role+"2@test.vn", "--phone", "098112345"+str(i)]
+            result = app.test_cli_runner().invoke(args=args, input="example123\nexample123\n")
+            self.assertEqual(result.exit_code, 0, result.output)
+            with app.app_context():
+                self.assertEqual(User.query.filter_by(email=args[3]).one().role.value, role)
