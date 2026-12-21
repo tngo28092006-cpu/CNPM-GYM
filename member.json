@@ -1,0 +1,82 @@
+[
+    {
+        "code": "HV_901",
+        "name": "Nguyễn Minh Anh",
+        "gender": "Nữ",
+        "birth_year": 2003,
+        "phone": "0900002001",
+        "email": "hv01@nptgym.test"
+    },
+    {
+        "code": "HV_902",
+        "name": "Trần Quốc Bảo",
+        "gender": "Nam",
+        "birth_year": 2000,
+        "phone": "0900002002",
+        "email": "hv02@nptgym.test"
+    },
+    {
+        "code": "HV_903",
+        "name": "Lê Thu Hà",
+        "gender": "Nữ",
+        "birth_year": 1998,
+        "phone": "0900002003",
+        "email": "hv03@nptgym.test"
+    },
+    {
+        "code": "HV_904",
+        "name": "Phạm Hoàng Long",
+        "gender": "Nam",
+        "birth_year": 2002,
+        "phone": "0900002004",
+        "email": "hv04@nptgym.test"
+    },
+    {
+        "code": "HV_905",
+        "name": "Võ Ngọc Mai",
+        "gender": "Nữ",
+        "birth_year": 2004,
+        "phone": "0900002005",
+        "email": "hv05@nptgym.test"
+    },
+    {
+        "code": "HV_906",
+        "name": "Đặng Tuấn Kiệt",
+        "gender": "Nam",
+        "birth_year": 1999,
+        "phone": "0900002006",
+        "email": "hv06@nptgym.test"
+    },
+    {
+        "code": "HV_907",
+        "name": "Bùi Khánh Linh",
+        "gender": "Nữ",
+        "birth_year": 2001,
+        "phone": "0900002007",
+        "email": "hv07@nptgym.test"
+    },
+    {
+        "code": "HV_908",
+        "name": "Đỗ Đức Huy",
+        "gender": "Nam",
+        "birth_year": 1997,
+        "phone": "0900002008",
+        "email": "hv08@nptgym.test"
+    },
+    {
+        "code": "HV_909",
+        "name": "Huỳnh Thanh Trúc",
+        "gender": "Nữ",
+        "birth_year": 2005,
+        "phone": "0900002009",
+        "email": "hv09@nptgym.test"
+    },
+    {
+        "code": "HV_910",
+        "name": "Phan Gia Khang",
+        "gender": "Nam",
+        "birth_year": 2003,
+        "phone": "0900002010",
+        "email": "hv10@nptgym.test"
+    }
+]

@@ -11,10 +11,12 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
-from models import db, Member, User, UserRole
+from dao import today_vn
+from models import db, Member, MemberInfo, User, UserRole
 
 ENV = Path(__file__).with_name(".env")
 USERS = Path(__file__).with_name("users.json")
+MEMBERS = Path(__file__).with_name("member.json")
 
 
 # MySQL trên máy cá nhân
@@ -66,7 +68,7 @@ def create_users():
     if not pending:
         return
 
-    password = click.prompt("Mật khẩu mẫu chung cho tài khoản mới", type=str, hide_input=True,
+    password = click.prompt("Mật khẩu chung cho QTV và nhân viên mới (8–128 ký tự)", type=str, hide_input=True,
                             confirmation_prompt="Nhập lại mật khẩu mẫu")
     if not 8 <= len(password) <= 128:
         raise click.ClickException("Mật khẩu phải có từ 8 đến 128 ký tự.")
@@ -78,9 +80,41 @@ def create_users():
         click.echo(f"Đã tạo {user.email} ({user.role.value})")
 
 
+# Hội viên mẫu, chỉ dùng khi chạy với --demo-members
+def create_demo_members():
+    members = json.loads(MEMBERS.read_text(encoding="utf-8"))
+    created = 0
+    for item in members:
+        code = item["code"]
+        email = item["email"]
+        phone = item["phone"]
+        info = db.session.get(MemberInfo, code)
+        if (info and info.user and info.user.role == UserRole.MEMBER
+                and info.user.email == email and info.user.phone == phone):
+            continue
+
+        existing = User.query.filter((User.email == email) | (User.phone == phone)).first()
+        if existing or db.session.get(Member, code) or Member.query.filter_by(phone=phone).first():
+            raise click.ClickException(f"{code} bị trùng mã, email hoặc số điện thoại. Không ghi đè dữ liệu.")
+
+        user = User(email=email, phone=phone, role=UserRole.MEMBER,
+                    password_hash=generate_password_hash("123456"))
+        member = Member(code=code, name=item["name"], phone=phone,
+                        registered=today_vn(), months=0)
+        db.session.add_all([user, member])
+        db.session.flush()
+        db.session.add(MemberInfo(code=code, user=user, gender=item["gender"],
+                                  birth_year=item["birth_year"]))
+        created += 1
+
+    db.session.commit()
+    click.echo(f"Đã thêm {created} hội viên mẫu. Giữ nguyên {len(members) - created} tài khoản cũ.")
+
+
 @click.command()
+@click.option("--demo-members", is_flag=True, help="Thêm hội viên mẫu cho bản demo cục bộ.")
 @click.option("--port", type=click.IntRange(1, 65535), default=3306)
-def setup(port):
+def setup(port, demo_members):
     try:
         os.environ["DATABASE_URL"] = configure_mysql(port)
         from index import app, admin_actions
@@ -91,6 +125,8 @@ def setup(port):
             db.create_all()
             admin_actions.init_catalog()
             create_users()
+            if demo_members:
+                create_demo_members()
             click.echo(f"Đã kết nối MySQL · {db.engine.url.database}")
     except pymysql.MySQLError as error:
         if error.args[0] == 1045:
