@@ -1,66 +1,107 @@
-{# Chỉnh sửa #}
+{# Thêm, sửa, xóa #}
+{% set verbs = {"create": "Thêm", "update": "Sửa", "delete": "Xóa"} %}
+{% if section == "members" %}
+    {% set save_url = url_for("change_member") %}
+{% else %}
+    {% set save_url = url_for("manage", section=section) %}
+{% endif %}
+
 {% macro editor(action, row, number) %}
-<div tabindex="-1" id="{{ action }}{{ number }}" class="modal editor">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-  <form class="modal-content" method="post" action="{{ url_for('change_member') if section == 'members' else url_for('manage', section=section) }}">
-    <h2 class="modal-header fs-5">{{ {'create':'Thêm','update':'Sửa','delete':'Xóa'}[action] }} {{ label|lower }}</h2>
-    <div class="modal-body">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="action" value="{{ action }}">
-    {% if action == 'delete' %}
-      <input type="hidden" name="code" value="{{ row[0] }}">
-      <p>Bạn chắc chắn muốn xóa {{ row[1] }}{% if section == 'members' %} cùng tài khoản liên kết và lịch tập? Các khoản đã thu sẽ được giữ lại.{% elif section in roles %} cùng tài khoản đăng nhập?{% else %}?{% endif %}</p>
-    {% elif section == 'plans' %}
-      <input type="hidden" name="code" value="{{ row[0] }}">
-      <label>Giá (VNĐ)<input class="form-control" type="number" min="1" name="price" value="{{ row[3].split()[0]|replace('.', '') }}" required></label>
-    {% else %}
-      {% set keys = ['code','name','phone','months','registered'] if section == 'members' else ['code','name','phone','email'] if section in roles else ['code','name','group','equipment','status'] %}
-      {% for field in keys %}
-        <label>{{ headers[section][loop.index0] }}{% if field == 'registered' %} (dd/mm/yyyy){% endif %}
-        {% if field == 'status' %}
-          <select class="form-select" name="status">
-            {% for state in ['Đang sử dụng','Ngừng sử dụng'] %}
-              <option {% if row and row[4] == state %}selected{% endif %}>{{ state }}</option>
-            {% endfor %}
-          </select>
-        {% elif field == 'months' %}
-          <select class="form-select" name="months">
-            {% for n in (1,3,6,12) %}<option value="{{ n }}" {% if row and row[3] == n ~ ' tháng' %}selected{% endif %}>{{ n }} tháng</option>{% endfor %}
-          </select>
-        {% else %}
-          <input class="form-control" type="{{ 'email' if field == 'email' else 'text' }}" name="{{ field }}" value="{{ row[loop.index0] if row else (today if field == 'registered' else '') }}" maxlength="80" required {% if row and field == 'code' %}readonly{% endif %}>
-        {% endif %}
-        </label>
-      {% endfor %}
-      {% if section == 'members' %}
-        {% set info = profiles.get(row[0]) if row else none %}
-        <label>Giới tính
-          <select class="form-select" name="gender">
-            <option value="">Chưa cung cấp</option>
-            {% for value in ['Nam','Nữ','Khác'] %}
-              <option {% if info and info.gender == value %}selected{% endif %}>{{ value }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <label>Năm sinh<input class="form-control" type="number" name="birth_year" min="1900" max="{{ today[-4:] }}" value="{{ info.birth_year if info and info.birth_year else '' }}"></label>
-        <label>Email tài khoản<input class="form-control" type="email" name="email" value="{{ info.user.email if info and info.user else '' }}" {% if info and info.user %}required{% endif %}></label>
-        {% if not info or not info.user %}<small>Nhập email và mật khẩu để tạo tài khoản. Có thể để trống cả hai nếu chỉ lập hồ sơ.</small>{% endif %}
-      {% endif %}
-      {% if section in roles or section == 'members' %}
-        {% set required_password = section in roles and not row %}
-        {% if row and (section in roles or (info and info.user)) %}<small>Để trống hai ô mật khẩu nếu muốn giữ mật khẩu hiện tại.</small>{% endif %}
-        {% include 'admin/password.html' %}
-      {% endif %}
-    {% endif %}
-    <p class="alert alert-danger mt-2 mb-0" role="alert"></p>
+    <div tabindex="-1"
+         id="{{ action }}{{ number }}"
+         aria-labelledby="title-{{ action }}{{ number }}"
+         class="modal editor">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form class="modal-content"
+                  method="post"
+                  action="{{ save_url }}">
+                <h2 id="title-{{ action }}{{ number }}"
+                    class="modal-header fs-5">{{ verbs[action] }} {{ label|lower }}</h2>
+                <div class="modal-body">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="{{ action }}">
+                    {% if action == "delete" %}
+                        <input type="hidden" name="code" value="{{ row[0] }}">
+                        <p>Bạn chắc chắn muốn xóa {{ row[1] }}{% if section == "members" %} cùng tài khoản liên kết và lịch tập? Các khoản đã thu sẽ được giữ lại.{% elif section in roles %} cùng tài khoản đăng nhập?{% else %}?{% endif %}</p>
+                    {% elif section == "plans" %}
+                        <input type="hidden" name="code" value="{{ row[0] }}">
+                        <label>
+                            Giá (VNĐ)<input class="form-control"
+                                            type="number"
+                                            min="1"
+                                            name="price"
+                                            value="{{ row[3].split()[0]|replace('.', '') }}"
+                                            required>
+                        </label>
+                    {% else %}
+                        {% set keys = ['code','name','phone','months','registered'] if section == 'members' else ['code','name','phone','email'] if section in roles else ['code','name','group','equipment','status'] %}
+                        {% for field in keys %}
+                            <label>{{ headers[section][loop.index0] }}{% if field == "registered" %} (dd/mm/yyyy){% endif %}
+                                {% if field == "status" %}
+                                    <select class="form-select" name="status">
+                                        {% for state in ['Đang sử dụng','Ngừng sử dụng'] %}
+                                            <option {% if row and row[4] == state %}selected{% endif %}>{{ state }}</option>
+                                        {% endfor %}
+                                    </select>
+                                {% elif field == "months" %}
+                                    <select class="form-select" name="months">
+                                        {% for n in (1,3,6,12) %}<option value="{{ n }}"
+                                                                         {% if row and row[3] == n ~ ' tháng' %}selected{% endif %}>{{ n }} tháng</option>{% endfor %}
+                                    </select>
+                                {% else %}
+                                    <input class="form-control"
+                                           type="{{ 'email' if field == 'email' else 'text' }}"
+                                           name="{{ field }}"
+                                           value="{{ row[loop.index0] if row else (today if field == 'registered' else '') }}"
+                                           maxlength="80"
+                                           required
+                                           {% if row and field == 'code' %}readonly{% endif %}>
+                                {% endif %}
+                            </label>
+                        {% endfor %}
+                        {% if section == "members" %}
+                            {% set info = profiles.get(row[0]) if row else none %}
+                            <label>
+                                Giới tính
+                                <select class="form-select" name="gender">
+                                    <option value="">Chưa cung cấp</option>
+                                    {% for value in ['Nam','Nữ','Khác'] %}
+                                        <option {% if info and info.gender == value %}selected{% endif %}>{{ value }}</option>
+                                    {% endfor %}
+                                </select>
+                            </label>
+                            <label>
+                                Năm sinh<input class="form-control"
+                                               type="number"
+                                               name="birth_year"
+                                               min="1900"
+                                               max="{{ today[-4:] }}"
+                                               value="{{ info.birth_year if info and info.birth_year else '' }}">
+                            </label>
+                            <label>Email tài khoản<input class="form-control"
+                                                         type="email"
+                                                         name="email"
+                                                         value="{{ info.user.email if info and info.user else '' }}"
+                                                         {% if info and info.user %}required{% endif %}></label>
+                            {% if not info or not info.user %}<small>Nhập email và mật khẩu để tạo tài khoản. Có thể để trống cả hai nếu chỉ lập hồ sơ.</small>{% endif %}
+                        {% endif %}
+                        {% if section in roles or section == "members" %}
+                            {% set required_password = section in roles and not row %}
+                            {% if row and (section in roles or (info and info.user)) %}<small>Để trống hai ô mật khẩu nếu muốn giữ mật khẩu hiện tại.</small>{% endif %}
+                            {% include "admin/password.html" %}
+                        {% endif %}
+                    {% endif %}
+                    <p class="alert alert-danger mt-2 mb-0" role="alert"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-danger" data-bs-dismiss="modal">Hủy</button><button class="btn {{ 'btn-danger' if action == 'delete' else 'btn-primary' }} save">{{ 'Xóa'  if action == 'delete' else 'Lưu' }}</button>
+                </div>
+            </form>
+        </div>
     </div>
-    <div class="modal-footer"><button type="button" class="btn btn-outline-danger" data-bs-dismiss="modal">Hủy</button><button class="btn {{ 'btn-danger' if action == 'delete' else 'btn-primary' }} save">{{ 'Xóa'  if action == 'delete' else 'Lưu' }}</button></div>
-  </form>
-  </div>
-</div>
 {% endmacro %}
-{% if section != 'plans' %}{{ editor('create', [], '') }}{% endif %}
+{% if section != "plans" %}{{ editor('create', [], '') }}{% endif %}
 {% for row in rows %}
-  {{ editor('update', row, loop.index) }}
-  {% if section != 'plans' %}{{ editor('delete', row, loop.index) }}{% endif %}
+    {{ editor('update', row, loop.index) }}
+    {% if section != "plans" %}{{ editor('delete', row, loop.index) }}{% endif %}
 {% endfor %}

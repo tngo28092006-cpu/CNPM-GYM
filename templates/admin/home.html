@@ -3,37 +3,57 @@
 {% set percent = (100 * active / total_members)|round(1) if total_members else 0 %}
 {# Tổng quan #}
 <div class="cards row row-cols-2 row-cols-xl-4 g-3">
-  <article class="metric col"><div class="card h-100"><a href="{{ url_for('admin', section='members') }}"><i class="bi bi-people" aria-hidden="true"></i>Tổng hội viên<b>{{ data.members|length }}</b>Tất cả hội viên</a></div></article>
-  <article class="metric col"><div class="card h-100"><a href="{{ url_for('admin', section='members', f5='Hoạt động') }}"><i class="bi bi-activity" aria-hidden="true"></i>Đang hoạt động<b>{{ active }}</b>Gói tập còn hạn</a></div></article>
-  <article class="metric col"><div class="card h-100"><a href="{{ url_for('admin', section='schedule') }}"><i class="bi bi-calendar3" aria-hidden="true"></i>Lịch tập hôm nay<b>{{ data.schedule|length }}</b>Buổi tập đã lên lịch</a></div></article>
-  <article class="metric col"><div class="card h-100"><a href="{{ url_for('admin', section='stats') }}"><i class="bi bi-wallet2" aria-hidden="true"></i>Doanh thu tháng<b>{{ money(data.month) }}</b>Tháng {{ today[3:] }}</a></div></article>
+    <article class="metric col">
+        <div class="card h-100"><a href="{{ url_for('admin', section='members') }}"><i class="bi bi-people" aria-hidden="true"></i>Tổng hội viên<b>{{ data.members|length }}</b>Tất cả hội viên</a></div>
+    </article>
+    <article class="metric col">
+        <div class="card h-100"><a href="{{ url_for('admin', section='members', f5='Hoạt động') }}"><i class="bi bi-activity" aria-hidden="true"></i>Đang hoạt động<b>{{ active }}</b>Gói tập còn hạn</a></div>
+    </article>
+    <article class="metric col">
+        <div class="card h-100"><a href="{{ url_for('admin', section='schedule') }}"><i class="bi bi-calendar3" aria-hidden="true"></i>Lịch tập hôm nay<b>{{ data.schedule|length }}</b>Buổi tập đã lên lịch</a></div>
+    </article>
+    <article class="metric col">
+        <div class="card h-100"><a href="{{ url_for('admin', section='stats') }}"><i class="bi bi-wallet2" aria-hidden="true"></i>Doanh thu tháng<b>{{ money(data.month) }}</b>Tháng {{ today[3:] }}</a></div>
+    </article>
 </div>
 <div class="row g-3 my-0 mb-3">
-  <div class="col-md-7 col-xl-8">{% include 'admin/chart.html' %}</div>
-  <div class="col-md-5 col-xl-4"><section class="card breakdown h-100">
-    <h3>Trạng thái hội viên</h3>
-    <div class="ring" style="--share:{{ percent }}%">
-      <div><b>{{ '%g'|format(percent)|replace('.', ',') }}%</b><small>Còn hạn</small></div>
+    <div class="col-md-7 col-xl-8">{% include "admin/chart.html" %}</div>
+    <div class="col-md-5 col-xl-4">
+        <section class="card breakdown h-100">
+            <h3>Trạng thái hội viên</h3>
+            <div class="ring" style="--share:{{ percent }}%">
+                <div><b>{{ '%g'|format(percent)|replace('.', ',') }}%</b><small>Còn hạn</small></div>
+            </div>
+            {% for state, count in [('Hoạt động', active), ('Hết hạn', total_members-active)] %}
+                <a class="legend d-flex justify-content-between align-items-center"
+                   href="{{ url_for('admin',section='members',f5=state) }}"><span>{{ state }}</span><b>{{ count }}</b></a>
+            {% endfor %}
+        </section>
     </div>
-    {% for state, count in [('Hoạt động', active), ('Hết hạn', total_members-active)] %}
-    <a class="legend d-flex justify-content-between align-items-center" href="{{ url_for('admin',section='members',f5=state) }}"><span>{{ state }}</span><b>{{ count }}</b></a>
-    {% endfor %}
-  </section></div>
 </div>
 <div class="tables row g-3 row-cols-1 row-cols-xxl-2">
-  {% for key, title, columns in [('members','Hội viên mới',[0,1,3,4]), ('schedule','Lịch tập hôm nay',[0,1,2,3])] %}
-  <div class="col"><section class="card h-100">
-    <div class="d-flex align-items-center justify-content-between"><h3>{{ title }}</h3><a href="{{ url_for('admin', section=key) }}">Xem tất cả</a></div>
-    <div class="table-responsive scroll"><table class="table table-hover align-middle mb-0 text-nowrap">
-      <thead><tr>{% for i in columns %}<th>{{ headers[key][i] }}</th>{% endfor %}</tr></thead>
-      <tbody>
-      {% for row in data[key][:3] %}
-        <tr>{% for i in columns %}<td data-label="{{ headers[key][i] }}">{% if key == 'schedule' and i == 3 %}<span class="badge rounded-pill status">{{ row[i] }}</span>{% else %}{{ row[i] }}{% endif %}</td>{% endfor %}</tr>
-      {% else %}
-        <tr><td colspan="4">Chưa có dữ liệu.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table></div>
-  </section></div>
-  {% endfor %}
+    {% for key, title, columns in [('members','Hội viên mới',[0,1,3,4]), ('schedule','Lịch tập hôm nay',[0,1,2,3])] %}
+        <div class="col">
+            <section class="card h-100">
+                <div class="d-flex align-items-center justify-content-between">
+                    <h3>{{ title }}</h3>
+                    <a href="{{ url_for('admin', section=key) }}">Xem tất cả</a>
+                </div>
+                <div class="table-responsive scroll">
+                    <table class="table table-hover align-middle mb-0 text-nowrap">
+                        <thead><tr>{% for i in columns %}<th>{{ headers[key][i] }}</th>{% endfor %}</tr></thead>
+                        <tbody>
+                            {% for row in data[key][:3] %}
+                                <tr>{% for i in columns %}<td data-label="{{ headers[key][i] }}">{% if key == "schedule" and i == 3 %}<span class="badge rounded-pill status">{{ row[i] }}</span>{% else %}{{ row[i] }}{% endif %}</td>{% endfor %}</tr>
+                            {% else %}
+                                <tr>
+                                    <td colspan="4">Chưa có dữ liệu.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    {% endfor %}
 </div>

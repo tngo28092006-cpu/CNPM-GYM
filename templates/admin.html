@@ -1,45 +1,98 @@
-{% extends 'base.html' %}
+{% extends "base.html" %}
 {% block title %}Quản trị viên{% endblock %}
 {% block body %}
-{# QTV #}
-<div class="layout">
-<aside id="navigation"><b class="brand">NPTGYM</b>
-<nav class="nav nav-pills flex-column" aria-label="Quản trị">
-{% for key, item in sections.items() %}
-{% if key in ['home','members','plans'] %}<small>{{ {'home':'Điều hướng','members':'Nhân sự & hội viên','plans':'Vận hành'}[key] }}</small>{% endif %}
-<a {% if key == section %}aria-current="page"{% endif %} href="{{ url_for('admin', section=key) }}" class="nav-link {{ 'active' if section == key }}"><i class="bi bi-{{ item[1] }}" aria-hidden="true"></i>{{ item[0] }}</a>
-{% endfor %}
-</nav>
-<form method="post" action="/logout"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn text-light"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Đăng xuất</button></form>
-</aside>
-<button id="shade" aria-label="Đóng menu" tabindex="-1"></button><section class="workspace">
-<header class="navbar flex-nowrap bg-body sticky-top border-bottom">
-<button class="btn" id="menu" aria-controls="navigation" aria-label="Menu"><i class="bi bi-list" aria-hidden="true"></i></button>
-<form class="search input-group me-auto" id="search" method="get"><input type="hidden" name="section" value="{{ section if section in headers else 'members' }}"><button class="btn border" aria-label="Tìm kiếm"><i class="bi bi-search" aria-hidden="true"></i></button><input class="form-control" type="search" name="q" value="{{ query }}" placeholder="Tìm {{ sections[section][0]|lower if section in headers else 'hội viên' }}…" aria-label="Tìm kiếm"></form>
-<button class="btn" id="theme" aria-label="Đổi giao diện"><i class="bi bi-moon-stars" aria-hidden="true"></i></button>
-<button class="btn bell" aria-label="Thông báo ({{ unread }})" data-bs-toggle="modal" data-bs-target="#notices" data-count="{{ unread }}"><i class="bi bi-bell" aria-hidden="true"></i></button>
-<button class="btn profile" aria-label="Tài khoản quản trị" data-bs-toggle="modal" data-bs-target="#profile"><b>A</b><span>Admin<small>Quản trị viên</small></span></button>
-</header>
-<main class="dash container-fluid">
-{% set label, icon, subtitle = sections[section] %}
+    {# Menu và tiêu đề #}
+    {% set groups = {
+        "home": "Điều hướng",
+        "members": "Nhân sự & hội viên",
+        "plans": "Vận hành"
+    } %}
+    {% set titles = {
+        "members": "Danh sách hội viên",
+        "moves": "Danh sách bài tập",
+        "plans": "Bảng giá gói tập"
+    } %}
+    {% set label, icon, subtitle = sections[section] %}
 
-<div class="d-flex justify-content-between align-items-center heading mb-4">
-  <div>
-    <h1>{{ {"members":"Danh sách hội viên", "moves":"Danh sách bài tập", "plans":"Bảng giá gói tập"}.get(section, label) }}</h1>
-    <small id="subtitle">{{ subtitle }}</small>
-  </div>
-  <small id="today"><i class="bi bi-calendar3" aria-hidden="true"></i>{{ today }}</small>
-</div>
-<div id="content">
-  {% if section == "home" %}
-    {% include 'admin/home.html' %}
-  {% elif section == "stats" %}
-    {% include 'admin/chart.html' %}
-  {% else %}
-    {% include 'admin/list.html' %}
-  {% endif %}
-</div>
-</main></section></div>
-{% include 'admin/account.html' %}
-<script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
+    <div class="layout">
+        <aside id="navigation">
+            <b class="brand">NPTGYM</b>
+            {# Menu #}
+            <nav class="nav nav-pills flex-column" aria-label="Quản trị">
+                {% for key, (name, symbol, description) in sections.items() %}
+                    {% if key in groups %}
+                        <small>{{ groups[key] }}</small>
+                    {% endif %}
+                    <a {% if key == section %}aria-current="page"{% endif %}
+                       href="{{ url_for('admin', section=key) }}"
+                       class="nav-link {{ 'active' if section == key }}">
+                        <i class="bi bi-{{ symbol }}" aria-hidden="true"></i>
+                        {{ name }}
+                    </a>
+                {% endfor %}
+            </nav>
+            <form method="post" action="/logout">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="btn text-light"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Đăng xuất</button>
+            </form>
+        </aside>
+        <button id="shade" aria-label="Đóng menu" tabindex="-1"></button>
+        <section class="workspace">
+            {# Thanh công cụ #}
+            <header class="navbar flex-nowrap bg-body sticky-top border-bottom">
+                <button class="btn" id="menu" aria-controls="navigation" aria-label="Menu">
+                    <i class="bi bi-list" aria-hidden="true"></i>
+                </button>
+                <form class="search input-group me-auto" id="search" method="get">
+                    <input type="hidden"
+                           name="section"
+                           value="{{ section if section in headers else 'members' }}"><button class="btn border" aria-label="Tìm kiếm">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                    </button><input class="form-control"
+                                    type="search"
+                                    name="q"
+                                    value="{{ query }}"
+                                    placeholder="Tìm {{ sections[section][0]|lower if section in headers else 'hội viên' }}…"
+                                    aria-label="Tìm kiếm">
+                </form>
+                <button class="btn" id="theme" aria-label="Đổi giao diện">
+                    <i class="bi bi-moon-stars" aria-hidden="true"></i>
+                </button>
+                <button class="btn bell"
+                        aria-label="Thông báo ({{ unread }})"
+                        data-bs-toggle="modal"
+                        data-bs-target="#notices"
+                        data-count="{{ unread }}">
+                    <i class="bi bi-bell" aria-hidden="true"></i>
+                </button>
+                <button class="btn profile"
+                        aria-label="Tài khoản quản trị"
+                        data-bs-toggle="modal"
+                        data-bs-target="#profile"><b>A</b><span>Admin<small>Quản trị viên</small></span></button>
+            </header>
+            {# Nội dung #}
+            <main class="dash container-fluid">
+
+                <div class="d-flex justify-content-between align-items-center heading mb-4">
+                    <div>
+                        <h1>{{ titles.get(section, label) }}</h1>
+                        <small id="subtitle">{{ subtitle }}</small>
+                    </div>
+                    <small id="today"><i class="bi bi-calendar3"
+                                         aria-hidden="true"></i>{{ today }}</small>
+                </div>
+                <div id="content">
+                    {% if section == "home" %}
+                        {% include "admin/home.html" %}
+                    {% elif section == "stats" %}
+                        {% include "admin/chart.html" %}
+                    {% else %}
+                        {% include "admin/list.html" %}
+                    {% endif %}
+                </div>
+            </main>
+        </section>
+    </div>
+    {% include "admin/account.html" %}
+    <script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
 {% endblock %}

@@ -1,50 +1,78 @@
 {# Bộ lọc #}
 {% set editable = section in roles or section in ('members','plans','moves') %}
 <div class="filters d-flex flex-wrap align-items-center gap-2 mb-3">
-  {% if section == 'schedule' %}
-    <label>Ngày tập <input class="form-control" form="search" type="date" name="day" value="{{ data.day }}" required></label>
-    <button class="btn btn-primary save" form="search">Xem lịch</button>
-  {% endif %}
-  {% for i, values in filters.items() %}
-    <select class="form-select" form="search" name="f{{ i }}" aria-label="{{ headers[section][i] }}">
-      <option value="">Tất cả {{ headers[section][i]|lower }}</option>
-      {% for value in values %}
-        <option {% if params['f' ~ i] == value %}selected{% endif %}>{{ value }}</option>
-      {% endfor %}
-    </select>
-  {% endfor %}
-  {% if section in roles or section in ('members','moves') %}
-    <button class="btn btn-primary save" data-bs-toggle="modal" data-bs-target="#create"><i class="bi bi-plus-lg" aria-hidden="true"></i>Thêm {{ label|lower }}</button>
-  {% endif %}
-</div>
-<div class="table-responsive scroll directory"><table class="table table-hover align-middle mb-0 text-nowrap">
-  <thead><tr>
-    {% for title in headers[section] %}<th>{{ title }}</th>{% endfor %}
-    {% if editable %}<th>Thao tác</th>{% endif %}
-  </tr></thead>
-  <tbody>
-    {% for row in rows %}
-      <tr>
-        {% for value in row %}<td data-label="{{ headers[section][loop.index0] }}">{% if headers[section][loop.index0] == 'Trạng thái' %}<span class="badge rounded-pill status {{ 'inactive' if value in ('Hết hạn','Ngừng sử dụng') }}">{{ value }}</span>{% else %}{{ value }}{% endif %}</td>{% endfor %}
-        {% if editable %}
-        <td class="actions">
-          <button class="btn btn-link" data-bs-toggle="modal" data-bs-target="#update{{ loop.index }}">{{ 'Sửa giá' if section == 'plans' else 'Sửa' }}</button>
-          {% if section != 'plans' %}<button class="btn btn-link text-danger" data-bs-toggle="modal" data-bs-target="#delete{{ loop.index }}">Xóa</button>{% endif %}
-        </td>
-        {% endif %}
-      </tr>
-    {% else %}
-      <tr><td colspan="{{ headers[section]|length + editable }}">Không có dữ liệu phù hợp. <a href="{{ url_for('admin',section=section) }}">Đặt lại bộ lọc</a></td></tr>
+    {% if section == "schedule" %}
+        <label>
+            Ngày tập
+            <input class="form-control"
+                   form="search"
+                   type="date"
+                   name="day"
+                   value="{{ data.day }}"
+                   required>
+        </label>
+        <button class="btn btn-primary save" form="search">Xem lịch</button>
+    {% endif %}
+    {% for i, values in filters.items() %}
+        <select class="form-select"
+                form="search"
+                name="f{{ i }}"
+                aria-label="{{ headers[section][i] }}">
+            <option value="">Tất cả {{ headers[section][i]|lower }}</option>
+            {% for value in values %}
+                <option {% if params['f' ~ i] == value %}selected{% endif %}>{{ value }}</option>
+            {% endfor %}
+        </select>
     {% endfor %}
-  </tbody>
-</table></div>
-<div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mt-3" id="pager">
-  {{ total }} kết quả
-  <ul class="pagination flex-wrap mb-0" aria-label="Phân trang">
-  {% for n in range(1,pages+1) if n in (1,pages) or (page-n)|abs <= 2 %}
-    {% if n == page %}<li class="page-item active" aria-current="page"><span class="page-link">{{ n }}</span></li>
-    {% else %}<li class="page-item"><a class="page-link" href="{{ url_for('admin', section=section, q=query, page=n, **params) }}">{{ n }}</a></li>{% endif %}
-  {% endfor %}
-  </ul>
+    {% if section in roles or section in ("members","moves") %}
+        <button class="btn btn-primary save"
+                data-bs-toggle="modal"
+                data-bs-target="#create"><i class="bi bi-plus-lg" aria-hidden="true"></i>Thêm {{ label|lower }}</button>
+    {% endif %}
 </div>
-{% if editable %}{% include 'admin/editor.html' %}{% endif %}
+<div class="table-responsive scroll directory">
+    <table class="table table-hover align-middle mb-0 text-nowrap">
+        <thead>
+            <tr>
+                {% for title in headers[section] %}<th>{{ title }}</th>{% endfor %}
+                {% if editable %}<th>Thao tác</th>{% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+                <tr>
+                    {% for value in row %}<td data-label="{{ headers[section][loop.index0] }}">{% if headers[section][loop.index0] == "Trạng thái" %}<span class="badge rounded-pill status {{ 'inactive' if value in ('Hết hạn','Ngừng sử dụng') }}">{{ value }}</span>{% else %}{{ value }}{% endif %}</td>{% endfor %}
+                    {% if editable %}
+                        <td class="actions">
+                            <button class="btn btn-link"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#update{{ loop.index }}">{{ 'Sửa giá' if section == 'plans' else 'Sửa' }}</button>
+                            {% if section != "plans" %}<button class="btn btn-link text-danger"
+                                                               data-bs-toggle="modal"
+                                                               data-bs-target="#delete{{ loop.index }}">Xóa</button>{% endif %}
+                        </td>
+                    {% endif %}
+                </tr>
+            {% else %}
+                <tr>
+                    <td colspan="{{ headers[section]|length + editable }}">Không có dữ liệu phù hợp. <a href="{{ url_for('admin',section=section) }}">Đặt lại bộ lọc</a></td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mt-3"
+     id="pager">
+    {{ total }} kết quả
+    <ul class="pagination flex-wrap mb-0" aria-label="Phân trang">
+        {% for n in range(1,pages+1) if n in (1,pages) or (page-n)|abs <= 2 %}
+            {% if n == page %}<li class="page-item active"
+                                  aria-current="page"><span class="page-link">{{ n }}</span></li>
+        {% else %}<li class="page-item"><a class="page-link"
+                                           href="{{ url_for('admin', section=section, q=query, page=n, **params) }}">{{ n }}</a></li>{% endif %}
+    {% endfor %}
+</ul>
+</div>
+{% if editable %}
+    {% include "admin/editor.html" %}
+{% endif %}

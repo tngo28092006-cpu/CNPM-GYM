@@ -1,13 +1,13 @@
 // Dùng chung
 const $ = (selector) => document.querySelector(selector);
-document.querySelectorAll("[data-tip]").forEach(
-  (el) =>
-    (el.onclick = () => {
-      $("#info h2").textContent = el.ariaLabel || el.textContent;
-      $("#info p").textContent = el.dataset.tip;
-      bootstrap.Modal.getOrCreateInstance($("#info")).show();
-    }),
-);
+for (const button of document.querySelectorAll("[data-tip]")) {
+  button.onclick = () => {
+    $("#info h2").textContent = button.textContent;
+    $("#info p").textContent = button.dataset.tip;
+    bootstrap.Modal.getOrCreateInstance($("#info")).show();
+  };
+}
+
 // Đăng nhập
 const eye = $("#eye");
 if (eye) {

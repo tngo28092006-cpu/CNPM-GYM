@@ -1,26 +1,19 @@
 // Điều hướng
 function openLegacyLink() {
   const section = location.hash.slice(1);
-  if (
-    [
-      "home",
-      "members",
-      "trainers",
-      "staff",
-      "cashiers",
-      "plans",
-      "stats",
-      "moves",
-      "schedule",
-    ].includes(section)
-  )
-    location.replace("/admin?section=" + section);
+  for (const link of document.querySelectorAll("nav a")) {
+    if (section && link.search === "?section=" + section) {
+      location.replace(link.href);
+    }
+  }
 }
 openLegacyLink();
 window.addEventListener("hashchange", openLegacyLink);
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) location.reload();
 });
+
+// Menu
 const mobile = matchMedia("(max-width:900px)");
 function menu(toggle) {
   $(".layout").classList.toggle("toggle", toggle);
@@ -53,37 +46,35 @@ $(".search input[type=search]").onsearch = (event) => {
   if (!event.target.value) event.target.form.requestSubmit();
 };
 
-// Chỉnh sửa
-document.querySelectorAll(".editor").forEach((dialog) => {
-  dialog.setAttribute("aria-label", dialog.querySelector("h2").textContent);
+// Thêm, sửa, xóa
+for (const dialog of document.querySelectorAll(".editor")) {
   const form = dialog.querySelector("form");
   const error = dialog.querySelector("[role=alert]");
   const save = dialog.querySelector(".save");
+
   dialog.addEventListener("hidden.bs.modal", () => {
     form.reset();
     error.textContent = "";
   });
+
   form.onsubmit = async (event) => {
     event.preventDefault();
     if (save.disabled) return;
-    const caption = save.textContent;
-    save.textContent = "Đang lưu…";
     save.disabled = true;
     try {
       const response = await fetch(form.getAttribute("action"), {
         method: "POST",
-        body: new FormData(form),
+        body: new FormData(form)
       });
       if (response.redirected) return location.assign("/login");
+
       const result = await response.json();
-      if (response.ok && result.ok) return location.reload();
-      error.textContent = result.error || "Không thể lưu.";
+      if (result.ok) location.reload();
+      else error.textContent = result.error || "Không thể lưu.";
     } catch {
-      error.textContent =
-        "Không xác nhận được kết quả. Tải lại trang để kiểm tra.";
+      error.textContent = "Không xác nhận được kết quả. Tải lại trang để kiểm tra.";
     } finally {
-      save.textContent = caption;
       save.disabled = false;
     }
   };
-});
+}

@@ -1,32 +1,77 @@
-{% extends 'base.html' %}
+{% extends "base.html" %}
 {% block title %}Đăng nhập{% endblock %}
 {% block body %}
-{# Đăng nhập #}
-<main class="login container-fluid d-flex align-items-center justify-content-center flex-grow-1">
-<form class="signin card rounded-4 shadow-sm w-100" method="post">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<div class="logo text-center fw-bold fst-italic">NPT<span>Gym</span></div>
-<h1 class="text-center fw-bold">Chào mừng trở lại!</h1>
-<p class="text-center text-body-secondary">Đăng nhập để tiếp tục sử dụng NPTGym.</p>
-{% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
-<label class="form-label fw-semibold" for="username">Email hoặc số điện thoại</label><div class="input-group field mb-3"><i class="input-group-text bi bi-person" aria-hidden="true"></i><input class="form-control" aria-label="Email hoặc Số di động" placeholder="Nhập email hoặc số điện thoại" id="username" name="username" autocomplete="username" value="{{ request.form.get('username','') }}" required></div>
-<label class="form-label fw-semibold" for="password">Mật khẩu</label><div class="input-group field mb-3"><i class="input-group-text bi bi-lock" aria-hidden="true"></i><input class="form-control" aria-label="Mật khẩu" placeholder="Nhập mật khẩu" id="password" name="password" type="password" autocomplete="current-password" required><button type="button" class="btn border" id="eye" tabindex="-1" aria-label="Hiện mật khẩu"><i class="bi bi-eye" aria-hidden="true"></i></button></div>
-<div class="d-flex flex-column">
-<button type="submit" class="btn btn-primary btn-lg w-100 fw-semibold">Đăng nhập <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
-<div class="options order-first d-flex flex-wrap justify-content-between align-items-center mb-3"><label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="remember"> Ghi nhớ đăng nhập</label>
-<button class="btn btn-link p-0" type="button" data-tip="Vui lòng liên hệ quản trị viên phòng tập để được cấp lại mật khẩu.">Quên mật khẩu?</button></div>
-</div>
-<div class="signup text-center mt-2">Chưa có tài khoản?
-<button class="btn btn-link fw-semibold p-0" type="button" data-tip="Đăng ký trực tuyến chưa mở. Vui lòng đăng ký tại quầy lễ tân.">Đăng ký ngay</button></div>
-</form>
-<button type="button" class="btn bg-body shadow-sm" id="login-theme" aria-label="Chế độ tối"><i class="bi bi-moon-stars" aria-hidden="true"></i></button>
-</main>
-<footer class="d-flex flex-column flex-md-row-reverse align-items-center justify-content-between gap-2 border-top py-3 px-4 text-body-secondary">
-  <div class="d-flex gap-3 fw-bold">
-    <span>Điều khoản</span>
-    <span>Bảo mật</span>
-    <span>Liên hệ hỗ trợ</span>
-  </div>
-  <span>© 2026 NPTGym</span>
-</footer>
+    {# Đăng nhập #}
+    <main class="login container-fluid d-flex align-items-center justify-content-center flex-grow-1">
+        <form class="signin card rounded-4 shadow-sm w-100" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="logo text-center fw-bold fst-italic">NPT<span>Gym</span></div>
+            <h1 class="text-center fw-bold">Chào mừng trở lại!</h1>
+            <p class="text-center text-body-secondary">Đăng nhập để tiếp tục sử dụng NPTGym.</p>
+            {% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
+            <label class="form-label fw-semibold" for="username">Email hoặc số điện thoại</label>
+            <div class="input-group field mb-3">
+                <i class="input-group-text bi bi-person" aria-hidden="true"></i>
+                <input class="form-control"
+                       aria-label="Email hoặc Số di động"
+                       placeholder="Nhập email hoặc số điện thoại"
+                       id="username"
+                       name="username"
+                       autocomplete="username"
+                       value="{{ request.form.get('username', '') }}"
+                       required>
+            </div>
+            <label class="form-label fw-semibold" for="password">Mật khẩu</label>
+            <div class="input-group field mb-3">
+                <i class="input-group-text bi bi-lock" aria-hidden="true"></i>
+                <input class="form-control"
+                       aria-label="Mật khẩu"
+                       placeholder="Nhập mật khẩu"
+                       id="password"
+                       name="password"
+                       type="password"
+                       autocomplete="current-password"
+                       required><button type="button"
+                                        class="btn border"
+                                        id="eye"
+                                        tabindex="-1"
+                                        aria-label="Hiện mật khẩu">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="d-flex flex-column">
+                <button type="submit"
+                        class="btn btn-primary btn-lg w-100 fw-semibold">Đăng nhập <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+                <div class="options order-first d-flex flex-wrap justify-content-between align-items-center mb-3">
+                    <label class="form-check mb-0">
+                        <input class="form-check-input" type="checkbox" name="remember">
+                        Ghi nhớ đăng nhập
+                    </label>
+                    <button class="btn btn-link p-0"
+                            type="button"
+                            data-tip="Vui lòng liên hệ quản trị viên phòng tập để được cấp lại mật khẩu.">Quên mật khẩu?</button>
+                </div>
+            </div>
+            <div class="signup text-center mt-2">
+                Chưa có tài khoản?
+                <button class="btn btn-link fw-semibold p-0"
+                        type="button"
+                        data-tip="Đăng ký trực tuyến chưa mở. Vui lòng đăng ký tại quầy lễ tân.">Đăng ký ngay</button>
+            </div>
+        </form>
+        <button type="button"
+                class="btn bg-body shadow-sm"
+                id="login-theme"
+                aria-label="Chế độ tối">
+            <i class="bi bi-moon-stars" aria-hidden="true"></i>
+        </button>
+    </main>
+    <footer class="d-flex flex-column flex-md-row-reverse align-items-center justify-content-between gap-2 border-top py-3 px-4 text-body-secondary">
+        <div class="d-flex gap-3 fw-bold">
+            <span>Điều khoản</span>
+            <span>Bảo mật</span>
+            <span>Liên hệ hỗ trợ</span>
+        </div>
+        <span>© 2026 NPTGym</span>
+    </footer>
 {% endblock %}
