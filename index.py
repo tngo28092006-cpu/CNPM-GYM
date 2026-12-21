@@ -81,6 +81,7 @@ def init_staff(role, email, phone, password):
 
 HOME = {
     UserRole.ADMIN: "admin",
+    UserRole.TRAINER: "trainer_home",
     UserRole.RECEPTIONIST: "reception",
     UserRole.CASHIER: "cashier",
     UserRole.MEMBER: "member_home",
@@ -178,7 +179,7 @@ def logout():
 
 @app.after_request
 def private_pages(response):
-    if request.endpoint in ("reception", "cashier", "receipt", "member_home"):
+    if request.endpoint in ("reception", "cashier", "receipt", "member_home", "trainer_home"):
         response.cache_control.no_store = True
     return response
 
@@ -266,6 +267,15 @@ def member_home():
     pending = Invoice.query.filter_by(pending_code=member.code).first()
     return render_template("member.html", role="Hội viên", member=member, end=end,
                            active=member.registered <= dao.today_vn() < end, pending=pending)
+
+
+# Huấn luyện viên
+@app.get("/trainer")
+@login_required
+def trainer_home():
+    if current_user.role != UserRole.TRAINER:
+        abort(403)
+    return render_template("trainer.html", role="Huấn luyện viên")
 
 
 # Khởi chạy

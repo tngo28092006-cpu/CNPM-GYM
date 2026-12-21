@@ -1,0 +1,27 @@
+[
+    {
+        "role": "admin",
+        "email": "admin@nptgym.com",
+        "phone": "0000000001"
+    },
+    {
+        "role": "trainer",
+        "email": "hlvthang@nptgym.com",
+        "phone": "0000000002"
+    },
+    {
+        "role": "trainer",
+        "email": "hlvphuc@nptgym.com",
+        "phone": "0000000003"
+    },
+    {
+        "role": "receptionist",
+        "email": "ltnguyen@nptgym.com",
+        "phone": "0000000004"
+    },
+    {
+        "role": "cashier",
+        "email": "tnthang@nptgym.com",
+        "phone": "0000000005"
+    }
+]

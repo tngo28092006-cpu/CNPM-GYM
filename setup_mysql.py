@@ -1,4 +1,5 @@
 """Chạy một lần tại máy cài MySQL: python setup_mysql.py"""
+import json
 import os
 import secrets
 from pathlib import Path
@@ -13,10 +14,7 @@ from werkzeug.security import generate_password_hash
 from models import db, Member, User, UserRole
 
 ENV = Path(__file__).with_name(".env")
-STAFF = [
-    ("Lễ tân", UserRole.RECEPTIONIST, "letan@nptgym.test", "0900001001"),
-    ("Thu ngân", UserRole.CASHIER, "thungan@nptgym.test", "0900001002"),
-]
+USERS = Path(__file__).with_name("users.json")
 
 
 # MySQL trên máy cá nhân
@@ -50,23 +48,34 @@ def configure_mysql(port):
 
 
 # Tài khoản đăng nhập NPTGym
-def create_staff():
-    created = []
-    for title, role, email, phone in STAFF:
+def create_users():
+    accounts = json.loads(USERS.read_text(encoding="utf-8"))
+    pending = []
+    for item in accounts:
+        role = UserRole(item["role"])
+        email = item["email"].strip().lower()
+        phone = item["phone"]
         user = User.query.filter_by(email=email).first()
         if user and user.role == role:
-            click.echo(f"{title} · {email} đã tồn tại, giữ nguyên mật khẩu.")
+            click.echo(f"{email} đã tồn tại, giữ nguyên mật khẩu.")
             continue
         if user or User.query.filter_by(phone=phone).first() or Member.query.filter_by(phone=phone).first():
-            raise click.ClickException(f"Email hoặc số điện thoại của {title} đã được dùng. Không đổi tài khoản cũ.")
-        password = secrets.token_urlsafe(12)
-        db.session.add(User(email=email, phone=phone, role=role,
-                            password_hash=generate_password_hash(password)))
-        created.append((title, email, phone, password))
+            raise click.ClickException(f"Kiểm tra vai trò hoặc số điện thoại trùng của {email}.")
+        pending.append(User(email=email, phone=phone, role=role))
+
+    if not pending:
+        return
+
+    password = click.prompt("Mật khẩu mẫu chung cho tài khoản mới", type=str, hide_input=True,
+                            confirmation_prompt="Nhập lại mật khẩu mẫu")
+    if not 8 <= len(password) <= 128:
+        raise click.ClickException("Mật khẩu phải có từ 8 đến 128 ký tự.")
+    for user in pending:
+        user.password_hash = generate_password_hash(password)
+        db.session.add(user)
     db.session.commit()
-    for title, email, phone, password in created:
-        click.echo(f"{title} · {email} · {phone}")
-        click.echo(f"Mật khẩu (chỉ hiển thị lần này): {password}")
+    for user in pending:
+        click.echo(f"Đã tạo {user.email} ({user.role.value})")
 
 
 @click.command()
@@ -81,7 +90,7 @@ def setup(port):
                 raise click.ClickException("Ứng dụng chưa kết nối MySQL.")
             db.create_all()
             admin_actions.init_catalog()
-            create_staff()
+            create_users()
             click.echo(f"Đã kết nối MySQL · {db.engine.url.database}")
     except pymysql.MySQLError as error:
         if error.args[0] == 1045:

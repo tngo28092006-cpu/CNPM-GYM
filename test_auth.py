@@ -42,9 +42,7 @@ class LoginTest(unittest.TestCase):
             self.assertEqual(self.client.get("/admin").status_code, 302)
 
     def test_rejected(self):
-        for role in UserRole:
-            if role in (UserRole.MEMBER, UserRole.TRAINER):
-                self.assertIn('role="alert"', self.login(role.value+"@example.org").text)
+        self.assertIn('role="alert"', self.login("member@example.org").text)
         self.assertIn('role="alert"', self.login("admin@example.org", "wrong").text)
         self.assertEqual(self.client.get("/admin").status_code, 302)
 
@@ -241,3 +239,9 @@ class LoginTest(unittest.TestCase):
             self.assertEqual(result.exit_code, 0, result.output)
             with app.app_context():
                 self.assertEqual(User.query.filter_by(email=args[3]).one().role.value, role)
+
+    def test_trainer_login(self):
+        self.assertEqual(self.login("trainer@example.org").location, "/trainer")
+        self.assertIn("trainer@example.org", self.client.get("/trainer").text)
+        for url in ("/admin", "/reception", "/cashier", "/member"):
+            self.assertEqual(self.client.get(url).status_code, 403)
