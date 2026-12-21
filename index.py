@@ -11,6 +11,7 @@ from GymApp import admin as admin_panel
 from GymApp.models import Invoice, Member, MemberInfo, Payment, Plan, TrainingRule, User, UserRole
 
 app = create_app()
+app.jinja_env.globals["today_vn"] = dao.today_vn
 app.add_template_filter(admin_panel.money, "money")
 login.user_loader(dao.get_user_by_id)
 
@@ -248,7 +249,7 @@ def member_home():
     member = db.session.get(Member, info.code)
     end = dao.membership_end(member)
     pending = Invoice.query.filter_by(pending_code=member.code).first()
-    return render_template("member.html", role="Hội viên", member=member, end=end,
+    return render_template("member.html", role="Hội viên", member=member, info=info, end=end,
                            active=member.registered <= dao.today_vn() < end, pending=pending)
 
 

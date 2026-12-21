@@ -1,0 +1,18 @@
+<section class="gym-pass rounded-4 p-4 d-flex flex-column justify-content-between gap-4 h-100">
+    <div class="d-flex justify-content-between align-items-center">
+        <strong class="fst-italic fs-4">NPT<span>GYM</span></strong>
+        <i class="bi bi-person-badge fs-3" aria-hidden="true"></i>
+    </div>
+    <div>
+        <div class="pass-caption">{{ role }}</div>
+        <h2 class="fs-3 fw-bold text-break mt-1 mb-0">{{ display_name }}</h2>
+    </div>
+    {% if role == 'Hội viên' %}
+        <div class="d-flex justify-content-between gap-2 flex-wrap">
+            <div><div class="pass-caption">Mã hội viên</div><strong>{{ member.code }}</strong></div>
+            <div><div class="pass-caption">Ngày đăng ký</div><strong>{{ member.registered.strftime('%d/%m/%Y') }}</strong></div>
+        </div>
+    {% else %}
+        <div class="text-break">{{ current_user.email }}</div>
+    {% endif %}
+</section>

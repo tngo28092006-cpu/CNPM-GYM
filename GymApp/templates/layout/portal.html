@@ -1,24 +1,67 @@
 {% extends "layout/base.html" %}
 {% block title %}{{ role }}{% endblock %}
+{% set display_name = member.name if role == 'Hội viên' else current_user.email.split('@')[0] %}
 {% block body %}
-    <div class="bg-body-tertiary min-vh-100">
-        <div class="bg-dark text-white d-print-none">
-            <div class="container py-3 d-flex align-items-center gap-3">
-                <strong class="fs-4 fst-italic">NPT<span class="text-info">Gym</span></strong>
-                <span class="border-start ps-3">{{ role }}</span>
-                <form class="ms-auto" action="{{ url_for('logout') }}" method="post">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button class="btn btn-outline-light btn-sm" aria-label="Đăng xuất">
-                        <i class="bi bi-box-arrow-right"></i><span class="d-none d-sm-inline">Đăng xuất</span>
-                    </button>
-                </form>
-            </div>
-        </div>
-        <main class="container py-4">
+<a class="visually-hidden-focusable btn btn-light" href="#content">Đến nội dung</a>
+<div class="layout">
+    <aside id="navigation" class="d-print-none">
+        <b class="brand">NPT<span>GYM</span></b>
+        <nav class="nav nav-pills flex-column" aria-label="{{ role }}">
+            <small>Điều hướng</small>
+            {% block navigation %}
+                <a class="nav-link active" aria-current="page" href="{{ url_for(home) }}">
+                    <i class="bi bi-{{ symbol }}" aria-hidden="true"></i>{{ nav_title }}
+                </a>
+            {% endblock %}
+        </nav>
+        <form method="post" action="{{ url_for('logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn text-light w-100 justify-content-start">
+                <i class="bi bi-box-arrow-right" aria-hidden="true"></i>Đăng xuất
+            </button>
+        </form>
+    </aside>
+    <button id="shade" aria-label="Đóng menu" tabindex="-1"></button>
+    <div class="workspace">
+        <header class="navbar flex-nowrap bg-body sticky-top border-bottom d-print-none">
+            <button class="btn" id="menu" aria-controls="navigation" aria-label="Menu">
+                <i class="bi bi-list" aria-hidden="true"></i>
+            </button>
+            {% block toolbar %}<strong class="text-secondary">{{ role }}</strong>{% endblock %}
+            <button class="btn profile ms-auto" aria-label="Tài khoản {{ role }}"
+                    data-bs-toggle="modal" data-bs-target="#profile">
+                <b>{{ display_name[0]|upper }}</b>
+                <span class="text-truncate">{{ display_name }}</span>
+                <i class="bi bi-chevron-down fs-6" aria-hidden="true"></i>
+            </button>
+        </header>
+        <main class="dash container-fluid">
             {% for category, message in get_flashed_messages(with_categories=true) %}
                 <div role="alert" class="alert alert-{{ category }}">{{ message }}</div>
             {% endfor %}
-            {% block content %}{% endblock %}
+            <div class="heading mb-4 d-flex align-items-center justify-content-between gap-2 d-print-none">
+                <div>
+                    <h1>{{ label }}</h1>
+                    <span id="subtitle" class="text-body-secondary">{{ subtitle }}</span>
+                </div>
+                <span id="today"><i class="bi bi-calendar3" aria-hidden="true"></i>{{ today_vn().strftime('%d/%m/%Y') }}</span>
+            </div>
+            <div id="content" tabindex="-1">{% block content %}{% endblock %}</div>
         </main>
     </div>
+</div>
+{% block account %}
+<div class="modal" id="profile" tabindex="-1" aria-labelledby="profile-label">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="profile-label" class="fs-5 mb-0">Tài khoản của tôi</h2>
+                <button class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-4">{% include "layout/contact.html" %}</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+<script defer src="{{ url_for('static', filename='js/menu.js') }}"></script>
 {% endblock %}

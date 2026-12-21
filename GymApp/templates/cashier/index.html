@@ -1,17 +1,18 @@
 {% extends "layout/portal.html" %}
+{% set home, symbol, nav_title = 'cashier', 'receipt', 'Lịch sử thu tiền' %}
+{% set label = 'Lịch sử thanh toán' %}
+{% set subtitle = 'Các khoản đã thu, mới nhất ở trên.' %}
 {% block content %}
-<h1>Lịch sử thanh toán</h1>
-<p class="mt-2 text-body-secondary">Các khoản đã thu, mới nhất ở trên.</p>
 <section class="card p-3 p-md-4">
-    <form class="d-flex flex-wrap gap-2 mb-3">
+    <form class="cash-filter d-flex flex-wrap gap-2 mb-4">
         <input class="form-control flex-grow-1 w-auto" type="search" name="q" value="{{ query }}"
                placeholder="Tên, mã hội viên hoặc SĐT" aria-label="Tìm hội viên">
         <button class="btn btn-primary"><i class="bi bi-search"></i>Tìm</button>
         <a class="btn btn-outline-secondary" href="{{ url_for('cashier') }}">{{ 'Xem tất cả' if query else 'Làm mới' }}</a>
     </form>
-    <div class="table-responsive directory">
-        <table class="table align-middle">
-            <thead><tr><th>Hóa đơn</th><th>Ngày thu</th><th>Hội viên</th><th>Gói tập</th><th>Số tiền</th><th></th></tr></thead>
+    <div class="table-responsive directory scroll mb-3">
+        <table class="table align-middle mb-0">
+            <thead><tr><th>Hóa đơn</th><th>Ngày thu</th><th>Hội viên</th><th>Gói tập</th><th>Số tiền</th><th>Thao tác</th></tr></thead>
             <tbody>
             {% for payment, invoice, member in history.items %}
                 <tr>
@@ -24,7 +25,7 @@
                         </a>
                     </td>
                     <td data-label="Gói tập">{{ invoice.plan_name if invoice else '—' }}</td>
-                    <td data-label="Số tiền" class="fw-bold">{{ payment.amount|money }}</td>
+                    <td data-label="Số tiền" class="fw-bold text-nowrap">{{ payment.amount|money }}</td>
                     <td class="actions"><a class="btn btn-outline-primary" href="{{ url_for('receipt', payment_id=payment.id) }}">Xem hóa đơn</a></td>
                 </tr>
             {% else %}

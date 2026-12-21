@@ -1,77 +1,40 @@
-{% extends "layout/base.html" %}
-{% block title %}Quản trị viên{% endblock %}
-{% block body %}
-    {# Menu và tiêu đề #}
-    {% set label, icon, subtitle = sections[section] %}
+{% extends "layout/portal.html" %}
+{% set role = 'Quản trị viên' %}
+{% set label, icon, subtitle = sections[section] %}
 
-    <div class="layout">
-        <aside id="navigation">
-            <b class="brand">NPTGYM</b>
-            {# Menu #}
-            <nav class="nav nav-pills flex-column" aria-label="Quản trị">
-                {% for key, (name, symbol, description) in sections.items() %}
-                    <a {% if key == section %}aria-current="page"{% endif %}
-                       href="{{ url_for('admin', section=key) }}"
-                       class="nav-link {{ 'active' if section == key }}">
-                        <i class="bi bi-{{ symbol }}" aria-hidden="true"></i>
-                        {{ name }}
-                    </a>
-                {% endfor %}
-            </nav>
-            <form method="post" action="/logout">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="btn text-light"><i class="bi bi-box-arrow-right" aria-hidden="true"></i>Đăng xuất</button>
-            </form>
-        </aside>
-        <button id="shade" aria-label="Đóng menu" tabindex="-1"></button>
-        <section class="workspace">
-            {# Thanh công cụ #}
-            <header class="navbar flex-nowrap bg-body sticky-top border-bottom">
-                <button class="btn" id="menu" aria-controls="navigation" aria-label="Menu">
-                    <i class="bi bi-list" aria-hidden="true"></i>
-                </button>
-                {% if section in headers %}
-                <form class="search input-group me-auto" id="search" method="get">
-                    <input type="hidden"
-                           name="section"
-                           value="{{ section }}"><button class="btn border" aria-label="Tìm kiếm">
-                        <i class="bi bi-search" aria-hidden="true"></i>
-                    </button><input class="form-control"
-                                    type="search"
-                                    name="q"
-                                    value="{{ query }}"
-                                    placeholder="Tìm {{ label|lower }}…"
-                                    aria-label="Tìm kiếm">
-                </form>
-                {% endif %}
-                <button class="btn profile ms-auto"
-                        aria-label="Tài khoản quản trị"
-                        data-bs-toggle="modal"
-                        data-bs-target="#profile"><b>A</b><span>Admin<small>Quản trị viên</small></span></button>
-            </header>
-            {# Nội dung #}
-            <main class="dash container-fluid">
+{% block navigation %}
+    {% for key, (name, symbol, description) in sections.items() %}
+        <a {% if key == section %}aria-current="page"{% endif %}
+           href="{{ url_for('admin', section=key) }}"
+           class="nav-link {{ 'active' if section == key }}">
+            <i class="bi bi-{{ symbol }}" aria-hidden="true"></i>{{ name }}
+        </a>
+    {% endfor %}
+{% endblock %}
 
-                <div class="d-flex justify-content-between align-items-center heading mb-4">
-                    <div>
-                        <h1>{{ label }}</h1>
-                        <small id="subtitle">{{ subtitle }}</small>
-                    </div>
-                    <small id="today"><i class="bi bi-calendar3"
-                                         aria-hidden="true"></i>{{ today }}</small>
-                </div>
-                <div id="content">
-                    {% if section == "rules" %}
-                        {% include "admin/rules.html" %}
-                    {% elif section == "stats" %}
-                        {% include "admin/chart.html" %}
-                    {% else %}
-                        {% include "admin/list.html" %}
-                    {% endif %}
-                </div>
-            </main>
-        </section>
-    </div>
+{% block toolbar %}
+    {% if section in headers %}
+        <form class="search input-group me-auto" id="search" method="get">
+            <input type="hidden" name="section" value="{{ section }}">
+            <button class="btn border" aria-label="Tìm kiếm"><i class="bi bi-search"></i></button>
+            <input class="form-control" type="search" name="q" value="{{ query }}"
+                   placeholder="Tìm {{ label|lower }}…" aria-label="Tìm kiếm">
+        </form>
+    {% else %}
+        {{ super() }}
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+    {% if section == "rules" %}
+        {% include "admin/rules.html" %}
+    {% elif section == "stats" %}
+        {% include "admin/chart.html" %}
+    {% else %}
+        {% include "admin/list.html" %}
+    {% endif %}
+{% endblock %}
+{% block account %}
     {% include "admin/account.html" %}
     <script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
 {% endblock %}

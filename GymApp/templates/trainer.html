@@ -1,7 +1,15 @@
 {% extends "layout/portal.html" %}
+{% set home, symbol, nav_title = 'trainer_home', 'person-badge', 'Hồ sơ của tôi' %}
+{% set label = 'Hồ sơ huấn luyện viên' %}
+{% set subtitle = 'Thông tin tài khoản của bạn tại NPTGym.' %}
 {% block content %}
-<section class="card p-4 mx-auto col-lg-7">
-    <h1 class="mb-3">Tài khoản huấn luyện viên</h1>
-    <p class="mb-0 text-break">{{ current_user.email }}</p>
-</section>
+<div class="row g-4">
+    <div class="col-xl-5">{% include "layout/pass.html" %}</div>
+    <div class="col-xl-7">
+        <section class="card h-100 p-4">
+            <h2 class="panel-title"><i class="bi bi-person"></i>Thông tin tài khoản</h2>
+            {% include "layout/contact.html" %}
+        </section>
+    </div>
+</div>
 {% endblock %}

@@ -1,15 +1,58 @@
 {% extends "layout/portal.html" %}
+{% set home, symbol, nav_title = 'member_home', 'person-vcard', 'Thẻ hội viên' %}
+{% set label = 'Thẻ hội viên' %}
+{% set subtitle = 'Thông tin cá nhân và thời hạn gói tập của bạn.' %}
 {% block content %}
-<section class="card p-4 mx-auto col-lg-7">
-    <small>{{ member.code }}</small>
-    <h1 class="mb-3">{{ member.name }}</h1>
-    <p>Ngày đăng ký {{ member.registered.strftime('%d/%m/%Y') }}</p>
-    {% if member.months %}
-        <p>{{ 'Gói còn hạn' if active else 'Gói đã hết hạn' }} · Ngày hết hạn {{ end.strftime('%d/%m/%Y') }}</p>
-    {% endif %}
-    {% if pending %}
-        <div class="alert alert-warning">Chờ thanh toán · {{ pending.plan_name }}
-            {{ pending.months }} tháng · {{ pending.amount|money }}</div>
-    {% endif %}
-</section>
+<div class="row g-4">
+    <div class="col-xl-5">{% include "layout/pass.html" %}</div>
+    <div class="col-xl-7">
+        <section class="card p-4 h-100">
+            <h2 class="panel-title"><i class="bi bi-calendar-check"></i>Gói tập của tôi</h2>
+            {% if member.months %}
+                <div class="d-flex gap-2 align-items-center flex-wrap">
+                    <strong class="fs-5">{{ member.months }} tháng</strong>
+                    <span class="badge rounded-pill {{ 'status' if active else 'text-bg-secondary' }}">
+                        {{ 'Gói còn hạn' if active else 'Gói đã hết hạn' }}
+                    </span>
+                </div>
+                <div class="row g-3 mt-2">
+                    <div class="col-sm-6">
+                        <span class="text-secondary">Ngày hết hạn</span>
+                        <strong class="d-block fs-4">{{ end.strftime('%d/%m/%Y') }}</strong>
+                    </div>
+                    <div class="col-sm-6">
+                        <span class="text-secondary">Thời gian còn lại</span>
+                        <strong class="d-block fs-4 text-primary">{{ (end - today_vn()).days if active else 0 }} ngày</strong>
+                    </div>
+                </div>
+            {% elif not pending %}
+                <div class="my-auto">
+                    <strong class="fs-5">Chưa có gói tập</strong>
+                    <p class="text-secondary mb-0 mt-2">Bạn có thể đăng ký gói tập tại quầy lễ tân bằng mã hội viên trên thẻ.</p>
+                </div>
+            {% endif %}
+            {% if pending %}
+                <div class="alert alert-warning mt-3 mb-0">
+                    <strong>Chờ thanh toán</strong>
+                    <div class="d-flex flex-wrap justify-content-between gap-2 mt-1">
+                        <span>{{ pending.plan_name }} · {{ pending.months }} tháng</span>
+                        <strong>{{ pending.amount|money }}</strong>
+                    </div>
+                </div>
+                <p class="mt-3 mb-0 text-secondary">Gói tập được kích hoạt sau khi lễ tân xác nhận đã nhận tiền.</p>
+            {% endif %}
+        </section>
+    </div>
+    <div class="col-12">
+        <section class="card p-4">
+            <h2 class="panel-title"><i class="bi bi-person"></i>Thông tin cá nhân</h2>
+            <dl class="row g-3 mb-0">
+                <div class="col-md-5"><dt>Email</dt><dd class="text-break">{{ current_user.email }}</dd></div>
+                <div class="col-md-3"><dt>Số điện thoại</dt><dd>{{ current_user.phone }}</dd></div>
+                <div class="col-6 col-md-2"><dt>Giới tính</dt><dd>{{ info.gender or '—' }}</dd></div>
+                <div class="col-6 col-md-2"><dt>Năm sinh</dt><dd>{{ info.birth_year or '—' }}</dd></div>
+            </dl>
+        </section>
+    </div>
+</div>
 {% endblock %}
