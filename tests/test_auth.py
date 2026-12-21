@@ -3,8 +3,10 @@ import re
 import unittest
 
 os.environ["DATABASE_URL"] = "sqlite://"
-from index import app, db, User, generate_password_hash
-from models import UserRole
+from index import app
+from GymApp import db
+from werkzeug.security import generate_password_hash
+from GymApp.models import User, UserRole
 from sqlalchemy.exc import StatementError
 
 
@@ -60,8 +62,8 @@ class LoginTest(unittest.TestCase):
             db.session.rollback()
 
     def test_management(self):
-        from admin_actions import init_catalog
-        from models import Exercise, Plan
+        from GymApp.admin import init_catalog
+        from GymApp.models import Exercise, Plan
         with app.app_context():
             init_catalog()
         self.login("admin@example.org")
@@ -107,9 +109,9 @@ class LoginTest(unittest.TestCase):
     def test_statistics(self):
         from datetime import date
         from unittest.mock import patch
-        from models import Member, Payment
-        import dao
-        with app.app_context(), patch("dao.today_vn", return_value=date(2026, 2, 28)):
+        from GymApp.models import Member, Payment
+        from GymApp import dao
+        with app.app_context(), patch("GymApp.dao.today_vn", return_value=date(2026, 2, 28)):
             for i, start in enumerate([date(2025, 12, 1), date(2026, 1, 31), date(2026, 2, 1)]):
                 db.session.add(Member(code=str(i), phone=str(i), name="An",
                                       registered=start, months=1))
@@ -125,7 +127,7 @@ class LoginTest(unittest.TestCase):
 
     def test_weekly_limit(self):
         from datetime import date, time
-        from models import Member, TrainingRule, Workout
+        from GymApp.models import Member, TrainingRule, Workout
         self.login("admin@example.org")
         token = self.token("/admin")
         for n in [1, 0, 8, "abc"]:
@@ -152,9 +154,9 @@ class LoginTest(unittest.TestCase):
             self.assertEqual(Workout.query.count(), 4)
 
     def test_counter(self):
-        import dao
-        from admin_actions import init_catalog
-        from models import Invoice, Payment, Plan, Member, MemberInfo
+        from GymApp import dao
+        from GymApp.admin import init_catalog
+        from GymApp.models import Invoice, Payment, Plan, Member, MemberInfo
 
         with app.app_context():
             init_catalog()
@@ -222,8 +224,8 @@ class LoginTest(unittest.TestCase):
         self.assertEqual(self.client.get("/cashier/invoices/1").status_code, 403)
 
     def test_old_payment(self):
-        import dao
-        from models import Payment
+        from GymApp import dao
+        from GymApp.models import Payment
         with app.app_context():
             db.session.add(Payment(paid_on=dao.today_vn(), amount=300000, member_code="HV_001"))
             db.session.commit()

@@ -1,34 +1,17 @@
-import os
 import re
-from sqlalchemy.exc import IntegrityError
-import secrets
-import click
-from dotenv import load_dotenv
-from flask import Flask, flash, abort, redirect, render_template, request, session, url_for
-from flask_login import LoginManager, current_user, login_required, login_user, logout_user
-from flask_wtf.csrf import CSRFProtect
-from werkzeug.security import generate_password_hash
-import dao
-import billing
-import admin_views
-import admin_actions
-from models import db, User, UserRole, TrainingRule, Member, MemberInfo, Invoice, Payment, Plan
 
-# Cấu hình
-load_dotenv()
-app = Flask(__name__)
-app.config.update(
-    SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32),
-    SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL") or "sqlite:///preview.db",
-    SESSION_COOKIE_SAMESITE="Lax",
-    REMEMBER_COOKIE_SAMESITE="Lax",
-)
-app.add_template_filter(admin_views.money, "money")
-db.init_app(app)
-CSRFProtect(app)
-login = LoginManager(app)
-login.login_view = "login_view"
-login.login_message = None
+import click
+from flask import abort, flash, redirect, render_template, request, session, url_for
+from flask_login import current_user, login_required, login_user, logout_user
+from sqlalchemy.exc import IntegrityError
+from werkzeug.security import generate_password_hash
+
+from GymApp import billing, create_app, dao, db, login
+from GymApp import admin as admin_panel
+from GymApp.models import Invoice, Member, MemberInfo, Payment, Plan, TrainingRule, User, UserRole
+
+app = create_app()
+app.add_template_filter(admin_panel.money, "money")
 login.user_loader(dao.get_user_by_id)
 
 
@@ -43,7 +26,7 @@ def init_admin(email, phone, password):
     if "@" not in email or not phone.isdigit() or len(password) < 8:
         raise click.ClickException("Kiểm tra email, số điện thoại và mật khẩu tối thiểu 8 ký tự.")
     db.create_all()
-    admin_actions.init_catalog()
+    admin_panel.init_catalog()
     if User.query.filter((User.email == email) | (User.phone == phone)).first():
         raise click.ClickException("Email hoặc số điện thoại đã tồn tại.")
     db.session.add(User(email=email, phone=phone, role=UserRole.ADMIN,
@@ -65,7 +48,7 @@ def init_staff(role, email, phone, password):
     if not re.fullmatch(r"[0-9]{9,15}", phone) or not 8 <= len(password) <= 128:
         raise click.ClickException("Cần số điện thoại 9–15 chữ số và mật khẩu 8–128 ký tự.")
     db.create_all()
-    admin_actions.init_catalog()
+    admin_panel.init_catalog()
     if Member.query.filter_by(phone=phone).first():
         raise click.ClickException("Số điện thoại đã được sử dụng.")
     user = User(email=email, phone=phone, role=UserRole(role),
@@ -113,7 +96,7 @@ def login_view():
 def admin():
     if current_user.role != UserRole.ADMIN:
         abort(403)
-    return admin_views.admin_page(), 200, {"Cache-Control": "no-store"}
+    return admin_panel.admin_page(), 200, {"Cache-Control": "no-store"}
 
 
 @app.post("/admin/manage/<section>")
@@ -124,7 +107,7 @@ def manage(section):
     if current_user.role != UserRole.ADMIN:
         abort(403)
     try:
-        admin_actions.change(section, request.form)
+        admin_panel.change(section, request.form)
         db.session.commit()
     except ValueError as error:
         db.session.rollback()
@@ -138,14 +121,14 @@ def manage(section):
 @app.cli.command("init-db")
 def init_db():
     db.create_all()
-    admin_actions.init_catalog()
+    admin_panel.init_catalog()
     click.echo("Đã khởi tạo các bảng còn thiếu.")
 
 
 @app.cli.command("seed-demo")
 def seed_demo():
     db.create_all()
-    admin_actions.init_catalog()
+    admin_panel.init_catalog()
     try:
         dao.seed_demo()
     except ValueError as error:
@@ -240,7 +223,7 @@ def cashier():
         abort(403)
     query = request.args.get("q", "").strip()
     history = billing.history(query).paginate(per_page=15, error_out=False)
-    return render_template("cashier.html", role="Thu ngân", history=history, query=query)
+    return render_template("cashier/index.html", role="Thu ngân", history=history, query=query)
 
 
 @app.get("/cashier/invoices/<int:payment_id>")
@@ -251,7 +234,7 @@ def receipt(payment_id):
     payment = db.get_or_404(Payment, payment_id)
     invoice = Invoice.query.filter_by(payment_id=payment_id).first()
     member = db.session.get(Member, payment.member_code) if payment.member_code else None
-    return render_template("receipt.html", role="Thu ngân", payment=payment,
+    return render_template("cashier/receipt.html", role="Thu ngân", payment=payment,
                            invoice=invoice, member=member)
 
 
@@ -282,5 +265,5 @@ def trainer_home():
 if __name__ == "__main__":
     with app.app_context():
         db.create_all()
-        admin_actions.init_catalog()
+        admin_panel.init_catalog()
     app.run()

@@ -2,7 +2,6 @@
 import json
 import os
 import secrets
-from pathlib import Path
 
 import click
 import pymysql
@@ -11,12 +10,14 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
-from dao import today_vn
-from models import db, Member, MemberInfo, User, UserRole
+from GymApp import admin, db, ROOT
+from GymApp.dao import today_vn
+from GymApp.models import Member, MemberInfo, User, UserRole
 
-ENV = Path(__file__).with_name(".env")
-USERS = Path(__file__).with_name("users.json")
-MEMBERS = Path(__file__).with_name("member.json")
+ENV = ROOT / ".env"
+DATA = ROOT / "GymApp" / "data"
+USERS = DATA / "users.json"
+MEMBERS = DATA / "member.json"
 
 
 # MySQL trên máy cá nhân
@@ -117,13 +118,13 @@ def create_demo_members():
 def setup(port, demo_members):
     try:
         os.environ["DATABASE_URL"] = configure_mysql(port)
-        from index import app, admin_actions
+        from index import app
 
         with app.app_context():
             if db.engine.dialect.name != "mysql":
                 raise click.ClickException("Ứng dụng chưa kết nối MySQL.")
             db.create_all()
-            admin_actions.init_catalog()
+            admin.init_catalog()
             create_users()
             if demo_members:
                 create_demo_members()

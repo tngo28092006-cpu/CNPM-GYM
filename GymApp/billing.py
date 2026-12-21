@@ -2,8 +2,8 @@ import re
 
 from werkzeug.security import generate_password_hash
 
-import dao
-from models import db, Invoice, Member, MemberInfo, Payment, Plan, User, UserRole
+from GymApp import dao, db
+from GymApp.models import Invoice, Member, MemberInfo, Payment, Plan, User, UserRole
 
 
 # Đăng ký hội viên

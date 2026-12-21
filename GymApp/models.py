@@ -1,9 +1,8 @@
 from enum import Enum
 
 from flask_login import UserMixin
-from flask_sqlalchemy import SQLAlchemy
 
-db = SQLAlchemy()
+from GymApp import db
 
 
 # Phân quyền

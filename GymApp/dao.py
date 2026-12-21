@@ -1,8 +1,10 @@
 from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone, time
 from werkzeug.security import check_password_hash
-from models import User, db, Member, Workout, Payment, TrainingRule, Invoice
 from sqlalchemy import event, inspect
+
+from GymApp import db
+from GymApp.models import User, Member, Workout, Payment, TrainingRule, Invoice
 
 
 # Đăng nhập
