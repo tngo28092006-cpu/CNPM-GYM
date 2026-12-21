@@ -2,6 +2,16 @@
 {% set home, symbol, nav_title = 'member_home', 'person-vcard', 'Thẻ hội viên' %}
 {% set label = 'Thẻ hội viên' %}
 {% set subtitle = 'Thông tin cá nhân và thời hạn gói tập của bạn.' %}
+{% macro password_button() %}
+<button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#change-password">
+    <i class="bi bi-key" aria-hidden="true"></i>Đổi mật khẩu
+</button>
+{% endmacro %}
+
+{% block profile_actions %}
+    <div class="mt-3 text-end">{{ password_button() }}</div>
+{% endblock %}
+
 {% block content %}
 <div class="row g-4">
     <div class="col-xl-5">{% include "layout/pass.html" %}</div>
@@ -45,7 +55,10 @@
     </div>
     <div class="col-12">
         <section class="card p-4">
-            <h2 class="panel-title"><i class="bi bi-person"></i>Thông tin cá nhân</h2>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                <h2 class="panel-title mb-0"><i class="bi bi-person"></i>Thông tin cá nhân</h2>
+                {{ password_button() }}
+            </div>
             <dl class="row g-3 mb-0">
                 <div class="col-md-5"><dt>Email</dt><dd class="text-break">{{ current_user.email }}</dd></div>
                 <div class="col-md-3"><dt>Số điện thoại</dt><dd>{{ current_user.phone }}</dd></div>
@@ -53,6 +66,34 @@
                 <div class="col-6 col-md-2"><dt>Năm sinh</dt><dd>{{ info.birth_year or '—' }}</dd></div>
             </dl>
         </section>
+    </div>
+</div>
+
+{# Đổi mật khẩu hội viên #}
+<div id="change-password" class="modal" tabindex="-1" aria-labelledby="password-title">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form class="modal-content" method="post" action="{{ url_for('member_home') }}">
+            <div class="modal-header">
+                <h2 class="fs-5 mb-0" id="password-title">Đổi mật khẩu</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="username" autocomplete="username" value="{{ current_user.email }}">
+                {% if password_error %}
+                    <p class="alert alert-danger" role="alert">{{ password_error }}</p>
+                {% endif %}
+                <label>Mật khẩu hiện tại
+                    <input class="form-control" type="password" name="current" autocomplete="current-password" required>
+                </label>
+                {% set required_password = true %}
+                {% include "layout/password.html" %}
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-danger" data-bs-dismiss="modal">Hủy</button>
+                <button class="btn btn-primary" type="submit">Lưu mật khẩu</button>
+            </div>
+        </form>
     </div>
 </div>
 {% endblock %}

@@ -288,3 +288,34 @@ class LoginTest(unittest.TestCase):
             self.assertEqual(dao.monthly_report(2025)["demo_total"], sum(p.amount for p in Payment.query) - 123000)
             create_demo_revenue()
             self.assertEqual(Payment.query.count(), first)
+
+    def test_member_password(self):
+        from datetime import date
+        from GymApp.models import Member, MemberInfo
+        with app.app_context():
+            user = User.query.filter_by(role=UserRole.MEMBER).one()
+            db.session.add(Member(code="HV_900", name="Mai", registered=date.today(),
+                                  months=0, phone=user.phone))
+            db.session.flush()
+            db.session.add(MemberInfo(code="HV_900", user=user))
+            db.session.commit()
+
+        self.login("member@example.org")
+        token = self.token("/member")
+        data = dict(current="example123", password="new-pass89", confirm="new-pass89",
+                    csrf_token=token, username="admin@example.org")
+        self.assertEqual(self.client.post("/member").status_code, 400)
+        for invalid in (dict(current="wrong"), dict(confirm="mismatch"),
+                        dict(password="short", confirm="short"),
+                        dict(password="example123", confirm="example123")):
+            response = self.client.post("/member", data={**data, **invalid})
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('role="alert"', response.text)
+        result = self.client.post("/member", data=data, follow_redirects=True)
+        self.assertIn("Đã đổi mật khẩu thành công", result.text)
+        self.client.post("/logout", data=dict(csrf_token=token))
+        self.assertIsNone(self.login("member@example.org").location)
+        self.assertEqual(self.login("member@example.org", "new-pass89").location, "/member")
+        self.client.post("/logout", data=dict(csrf_token=self.token("/member")))
+        self.assertEqual(self.login("admin@example.org").location, "/admin")
+        self.assertEqual(self.client.post("/member", data={"csrf_token": self.token("/admin")}).status_code, 403)

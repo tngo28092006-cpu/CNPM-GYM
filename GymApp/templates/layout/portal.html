@@ -27,11 +27,16 @@
             <button class="btn" id="menu" aria-controls="navigation" aria-label="Menu">
                 <i class="bi bi-list" aria-hidden="true"></i>
             </button>
-            {% block toolbar %}<strong class="text-secondary">{{ role }}</strong>{% endblock %}
-            <button class="btn profile ms-auto" aria-label="Tài khoản {{ role }}"
+            {% block toolbar %}
+                <strong class="welcome text-secondary">Chào mừng bạn trở lại!</strong>
+            {% endblock %}
+            <button class="btn profile ms-auto" aria-label="Tài khoản {{ display_name }} · {{ role }}"
                     data-bs-toggle="modal" data-bs-target="#profile">
                 <b>{{ display_name[0]|upper }}</b>
-                <span class="text-truncate">{{ display_name }}</span>
+                <span class="profile-info">
+                    <span class="d-block text-truncate">{{ display_name }}</span>
+                    <small>{{ role }}</small>
+                </span>
                 <i class="bi bi-chevron-down fs-6" aria-hidden="true"></i>
             </button>
         </header>
@@ -58,7 +63,10 @@
                 <h2 id="profile-label" class="fs-5 mb-0">Tài khoản của tôi</h2>
                 <button class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
-            <div class="modal-body p-4">{% include "layout/contact.html" %}</div>
+            <div class="modal-body p-4">
+                {% include "layout/contact.html" %}
+                {% block profile_actions %}{% endblock %}
+            </div>
         </div>
     </div>
 </div>

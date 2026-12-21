@@ -21,3 +21,17 @@ if (eye) {
     password.focus({ preventScroll: true });
   };
 }
+
+// Đổi mật khẩu hội viên
+const passwordDialog = $("#change-password");
+if (passwordDialog) {
+  const error = passwordDialog.querySelector('[role="alert"]');
+  passwordDialog.addEventListener("shown.bs.modal", () => {
+    passwordDialog.querySelector("[name=current]").focus();
+  });
+  passwordDialog.addEventListener("hidden.bs.modal", () => {
+    passwordDialog.querySelector("form").reset();
+    if (error) error.remove();
+  });
+  if (error) bootstrap.Modal.getOrCreateInstance(passwordDialog).show();
+}

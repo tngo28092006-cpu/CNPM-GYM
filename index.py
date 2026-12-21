@@ -4,7 +4,7 @@ import click
 from flask import abort, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from GymApp import billing, create_app, dao, db, login
 from GymApp import admin as admin_panel
@@ -240,17 +240,36 @@ def receipt(payment_id):
 
 
 # Hội viên
-@app.get("/member")
+@app.route("/member", methods=["GET", "POST"])
 @login_required
 def member_home():
     if current_user.role != UserRole.MEMBER:
         abort(403)
     info = MemberInfo.query.filter_by(user_id=current_user.id).first_or_404()
     member = db.session.get(Member, info.code)
+    password_error = None
+    if request.method == "POST":
+        current = request.form.get("current", "")
+        password = request.form.get("password", "")
+        if not check_password_hash(current_user.password_hash, current):
+            password_error = "Mật khẩu hiện tại không đúng."
+        elif not 8 <= len(password) <= 128 or not password.strip():
+            password_error = "Mật khẩu mới phải có từ 8 đến 128 ký tự."
+        elif password != request.form.get("confirm"):
+            password_error = "Mật khẩu xác nhận không khớp."
+        elif password == current:
+            password_error = "Mật khẩu mới phải khác mật khẩu hiện tại."
+        else:
+            current_user.password_hash = generate_password_hash(password)
+            db.session.commit()
+            flash("Đã đổi mật khẩu thành công.", "success")
+            return redirect(url_for("member_home"))
+
     end = dao.membership_end(member)
     pending = Invoice.query.filter_by(pending_code=member.code).first()
     return render_template("member.html", role="Hội viên", member=member, info=info, end=end,
-                           active=member.registered <= dao.today_vn() < end, pending=pending)
+                           active=member.registered <= dao.today_vn() < end, pending=pending,
+                           password_error=password_error), 400 if password_error else 200
 
 
 # Huấn luyện viên

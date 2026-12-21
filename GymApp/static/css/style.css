@@ -184,6 +184,7 @@ header .btn:hover {
   padding-left: 0;
 }
 .profile {
+  flex-shrink: 0;
   text-align: left;
   line-height: 1.35;
 }
@@ -332,7 +333,6 @@ header .btn:hover {
     flex: 1;
     min-width: 0;
   }
-  .profile span,
   #today {
     display: none;
   }
@@ -422,8 +422,29 @@ header .btn:hover {
 .brand span, .gym-pass strong span {
   color: #77c6ff;
 }
-.profile span {
-  max-width: 24vw;
+.profile-info {
+  max-width: min(32vw, 260px);
+}
+.profile-info small {
+  white-space: nowrap;
+  font-size: 13px;
+}
+@media (max-width: 575px) {
+  .welcome {
+    font-size: 13px;
+    line-height: 1.3;
+    max-width: 115px;
+  }
+  .profile {
+    gap: 6px;
+    font-size: 14px;
+  }
+  .profile-info small {
+    font-size: 12px;
+  }
+  .profile .bi-chevron-down {
+    display: none;
+  }
 }
 aside form {
   border-top: 1px solid #ffffff24;
