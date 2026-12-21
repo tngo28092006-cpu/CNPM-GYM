@@ -158,8 +158,6 @@ def change_member():
         admin_actions.member_info(request.form, member, action == "delete")
         if action == "delete":
             db.session.delete(member)
-        verb = {"delete": "Xóa", "update": "Cập nhật", "create": "Thêm"}[action]
-        admin_actions.notify(f"{verb} hội viên {code}.")
         db.session.commit()
     except ValueError as error:
         db.session.rollback()

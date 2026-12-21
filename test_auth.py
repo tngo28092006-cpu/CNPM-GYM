@@ -116,7 +116,7 @@ class LoginTest(unittest.TestCase):
     # QTV
     def test_management(self):
         from admin_actions import init_catalog, ROLES
-        from models import Employee, Exercise, Notice, Plan
+        from models import Employee, Exercise, Plan
         with app.app_context():
             init_catalog()
         self.login("admin@example.org")
@@ -152,11 +152,7 @@ class LoginTest(unittest.TestCase):
             init_catalog()
             self.assertEqual(db.session.get(Plan, "GT_01").price, 640000)
             self.assertEqual(db.session.get(Exercise, "BT_021").status, move["status"])
-            self.assertGreater(Notice.query.filter_by(seen=False).count(), 0)
         self.assertEqual(submit("moves", action="delete", code="BT_021").status_code, 200)
-        self.assertEqual(submit("notices").status_code, 200)
-        with app.app_context():
-            self.assertEqual(Notice.query.filter_by(seen=False).count(), 0)
 
     def test_member_account(self):
         from models import MemberInfo

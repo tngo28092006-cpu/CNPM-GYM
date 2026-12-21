@@ -112,13 +112,3 @@ class Exercise(db.Model):
     muscle = db.Column(db.String(80), nullable=False)
     equipment = db.Column(db.String(80), nullable=False)
     status = db.Column(db.String(32), nullable=False)
-
-
-# Thông báo
-class Notice(db.Model):
-    __tablename__ = "gym_notices"
-    id = db.Column(db.Integer, primary_key=True)
-    admin_id = db.Column(db.ForeignKey("gym_users.id"), nullable=False, index=True)
-    message = db.Column(db.String(255), nullable=False)
-    created = db.Column(db.DateTime, nullable=False)
-    seen = db.Column(db.Boolean, default=False, nullable=False)

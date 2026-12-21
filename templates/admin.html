@@ -55,13 +55,6 @@
                                     placeholder="Tìm {{ sections[section][0]|lower if section in headers else 'hội viên' }}…"
                                     aria-label="Tìm kiếm">
                 </form>
-                <button class="btn bell"
-                        aria-label="Thông báo ({{ unread }})"
-                        data-bs-toggle="modal"
-                        data-bs-target="#notices"
-                        data-count="{{ unread }}">
-                    <i class="bi bi-bell" aria-hidden="true"></i>
-                </button>
                 <button class="btn profile"
                         aria-label="Tài khoản quản trị"
                         data-bs-toggle="modal"

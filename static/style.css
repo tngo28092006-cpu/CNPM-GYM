@@ -196,20 +196,6 @@ header .btn:hover {
   font-weight: 400;
   display: block;
 }
-.bell {
-  position: relative;
-}
-.bell:not([data-count="0"]):after {
-  content: attr(data-count);
-  position: absolute;
-  right: -1px;
-  top: 0;
-  background: #c22929;
-  color: white;
-  font-size: 12px;
-  padding: 0 5px;
-  border-radius: 12px;
-}
 .dash {
   max-width: 1600px;
   padding: clamp(16px, 2.2vw, 40px);
@@ -447,11 +433,6 @@ output {
 }
 .alert:empty {
   display: none;
-}
-.unread {
-  padding: 10px;
-  background: var(--bs-primary-bg-subtle);
-  border-radius: 10px;
 }
 @media (min-width: 901px) {
   .toggle {

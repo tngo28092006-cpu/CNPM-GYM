@@ -1,15 +1,13 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 import re
 
 from flask_login import current_user
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from models import db, Employee, Exercise, Member, MemberInfo, Notice, Plan, User, UserRole, Workout
+from models import db, Employee, Exercise, Member, MemberInfo, Plan, User, UserRole, Workout
 
 ROLES = {"trainers": UserRole.TRAINER, "staff": UserRole.RECEPTIONIST,
          "cashiers": UserRole.CASHIER}
-LABELS = {"trainers": "HLV", "staff": "lễ tân", "cashiers": "thu ngân",
-          "members": "hội viên", "moves": "bài tập", "plans": "gói tập"}
 
 
 # Gói tập
@@ -31,13 +29,6 @@ def init_catalog():
         if not Plan.query.filter_by(months=months).first():
             db.session.add(Plan(code=f"GT_{i:02}", name=name, months=months, price=price))
     db.session.commit()
-
-
-# Thông báo
-def notify(message):
-    now = datetime.now(timezone(timedelta(hours=7))).replace(tzinfo=None)
-    for admin in User.query.filter_by(role=UserRole.ADMIN):
-        db.session.add(Notice(admin_id=admin.id, created=now, message=message))
 
 
 def text(form, key, limit=80):
@@ -131,9 +122,6 @@ def employee(form, section, code, action, name):
 
 # QTV
 def change(section, form):
-    if section == "notices":
-        Notice.query.filter_by(admin_id=current_user.id, seen=False).update({"seen": True})
-        return
     if section == "profile":
         if not check_password_hash(current_user.password_hash, form.get("current", "")):
             raise ValueError("Mật khẩu hiện tại không đúng.")
@@ -141,14 +129,11 @@ def change(section, form):
         if Member.query.filter_by(phone=phone).first():
             raise ValueError("Số điện thoại đã thuộc về hội viên.")
         account(form, UserRole.ADMIN, phone, current_user)
-        db.session.add(Notice(admin_id=current_user.id, message="Đã cập nhật tài khoản quản trị.",
-                              created=datetime.now(timezone(timedelta(hours=7))).replace(tzinfo=None)))
         return
 
     code = text(form, "code", 32)
     action = form.get("action")
-    verbs = {"create": "Thêm", "update": "Cập nhật", "delete": "Xóa"}
-    if action not in verbs:
+    if action not in ("create", "update", "delete"):
         raise ValueError("Thao tác không hợp lệ.")
     if section == "plans":
         plan = db.session.get(Plan, code)
@@ -176,4 +161,3 @@ def change(section, form):
                 raise ValueError("Trạng thái không hợp lệ.")
     else:
         raise ValueError("Mục không hợp lệ.")
-    notify(f"{verbs[action]} {LABELS[section]} {code}.")

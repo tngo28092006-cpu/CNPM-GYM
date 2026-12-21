@@ -1,8 +1,7 @@
 from datetime import date, timedelta
 from flask import abort, render_template, request
-from flask_login import current_user
 from admin_actions import ROLES
-from models import db, Employee, Exercise, MemberInfo, Notice, Payment, Plan, User
+from models import db, Employee, Exercise, MemberInfo, Payment, Plan, User
 
 import dao
 
@@ -74,8 +73,6 @@ def admin_page():
             abort(400)
         data.update(day=day.isoformat(), schedule=dao.schedule_for(day))
     rows = records(section, data)
-    notices = Notice.query.filter_by(admin_id=current_user.id)
-    unread = notices.filter_by(seen=False).count()
     columns = {"members": (3, 5), "moves": (2, 4), "plans": (2, 5)}.get(section, ())
     filters = {i: sorted({row[i] for row in rows}) for i in columns}
     if section == "members":
@@ -97,8 +94,7 @@ def admin_page():
         "admin.html", section=section, sections=SECTIONS, headers=HEADERS,
         data=data, money=money, step=max(1, (maximum + 2999999) // 3000000),
         today=data.get("today") or dao.today_vn().strftime("%d/%m/%Y"),
-        profiles=profiles, roles=ROLES, unread=unread,
-        notices=notices.order_by(Notice.id.desc()).limit(50).all(),
+        profiles=profiles, roles=ROLES,
         report=monthly_report(dao.today_vn()) if section == "stats" else None,
         rows=visible, total=len(rows), filters=filters,
         query=query, page=page, pages=pages, params=params,
