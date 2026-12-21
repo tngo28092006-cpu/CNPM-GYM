@@ -356,16 +356,6 @@ aside {
   color: white;
   padding-left: 13px;
 }
-.brand i {
-  background: #2168f9;
-  border-radius: 10px;
-  padding: 6px;
-}
-.brand svg {
-  width: 25px;
-  height: 25px;
-  transform: rotate(-15deg);
-}
 nav small {
   display: block;
   font-size: 12px;
