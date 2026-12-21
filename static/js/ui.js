@@ -21,18 +21,3 @@ if (eye) {
     password.focus({ preventScroll: true });
   };
 }
-
-// Giao diện
-const theme = $("#login-theme, #theme");
-function applyTheme(dark) {
-  document.documentElement.dataset.bsTheme = dark ? "dark" : "light";
-  theme.querySelector("i").className = dark ? "bi bi-sun" : "bi bi-moon-stars";
-  theme.setAttribute("aria-label", dark ? "Chế độ sáng" : "Chế độ tối");
-}
-if (theme) {
-  applyTheme(localStorage.theme === "dark");
-  theme.onclick = () => {
-    applyTheme(document.documentElement.dataset.bsTheme !== "dark");
-    localStorage.theme = document.documentElement.dataset.bsTheme;
-  };
-}

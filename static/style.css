@@ -1,26 +1,9 @@
 /* NPTGym */
-:root,
-[data-bs-theme] {
-  --bg: var(--bs-tertiary-bg);
-  --panel: var(--bs-body-bg);
-  --ink: var(--bs-body-color);
-  --muted: var(--bs-secondary-color);
-  --border: var(--bs-border-color);
-  --blue: var(--bs-link-color);
-  --mint: var(--bs-success-bg-subtle);
-  --green: var(--bs-success-text-emphasis);
-  --soft: var(--bs-primary-bg-subtle);
+:root {
   --bs-border-radius: 0.65rem;
   --bs-border-radius-lg: 1rem;
-}
-[data-bs-theme="light"] {
   --bs-body-color: #12213b;
   --bs-tertiary-bg: #f3f6fb;
-}
-[data-bs-theme="dark"] {
-  --bs-body-color: #edf3ff;
-  --bs-body-bg: #151f33;
-  --bs-tertiary-bg: #0c1322;
 }
 body {
   font:
@@ -68,7 +51,7 @@ h3 {
   font-size: 17px;
 }
 small {
-  color: var(--muted);
+  color: var(--bs-secondary-color);
 }
 /* Đăng nhập */
 body:has(.login) {
@@ -76,9 +59,9 @@ body:has(.login) {
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(ellipse 50% 70% at 0 0, var(--soft), transparent),
-    radial-gradient(ellipse 50% 65% at 100% 95%, var(--soft), transparent),
-    var(--bg);
+    radial-gradient(ellipse 50% 70% at 0 0, var(--bs-primary-bg-subtle), transparent),
+    radial-gradient(ellipse 50% 65% at 100% 95%, var(--bs-primary-bg-subtle), transparent),
+    var(--bs-tertiary-bg);
 }
 .login {
   padding: 32px 14px;
@@ -94,7 +77,7 @@ body:has(.login) {
   margin-bottom: 24px;
 }
 .logo span {
-  color: var(--blue);
+  color: var(--bs-link-color);
 }
 .signin h1 {
   font-size: clamp(24px, 4vw, 34px);
@@ -107,7 +90,7 @@ body:has(.login) {
   min-height: 52px !important;
 }
 .field .input-group-text {
-  background: var(--panel);
+  background: var(--bs-body-bg);
   border-right: none;
 }
 .field .form-control {
@@ -119,11 +102,6 @@ body:has(.login) {
 }
 #eye {
   border-left: none !important;
-}
-#login-theme {
-  position: absolute;
-  top: 16px;
-  right: 18px;
 }
 .options,
 .signup,
@@ -138,7 +116,7 @@ footer {
   display: grid;
   grid-template-columns: 228px minmax(0, 1fr);
   min-height: 100svh;
-  background: var(--bg);
+  background: var(--bs-tertiary-bg);
 }
 aside {
   position: sticky;
@@ -195,7 +173,7 @@ header .btn {
   min-width: 44px;
 }
 header .btn:hover {
-  background: var(--soft);
+  background: var(--bs-primary-bg-subtle);
 }
 .search {
   width: min(34vw, 360px);
@@ -209,8 +187,8 @@ header .btn:hover {
   line-height: 1.35;
 }
 .profile b {
-  background: var(--soft);
-  color: var(--blue);
+  background: var(--bs-primary-bg-subtle);
+  color: var(--bs-link-color);
   border-radius: 50%;
   padding: 9px 14px;
 }
@@ -240,9 +218,9 @@ header .btn:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: var(--panel);
+  background: var(--bs-body-bg);
   padding: 9px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--bs-border-color);
   border-radius: 10px;
 }
 #subtitle {
@@ -252,14 +230,14 @@ header .btn:hover {
 .metric a {
   display: block;
   position: relative;
-  color: var(--muted);
+  color: var(--bs-secondary-color);
   font-size: 13px;
   padding: 19px;
   border-radius: inherit;
 }
 .metric a:hover {
   box-shadow:
-    0 0 0 1px var(--blue),
+    0 0 0 1px var(--bs-link-color),
     0 6px 18px #12264d0d;
 }
 .metric a::first-line {
@@ -268,7 +246,7 @@ header .btn:hover {
 }
 .metric b {
   display: block;
-  color: var(--ink);
+  color: var(--bs-body-color);
   font-size: clamp(22px, 2.1vw, 36px);
   margin: 9px 0 5px;
   letter-spacing: -0.04em;
@@ -279,12 +257,12 @@ header .btn:hover {
   top: 13px;
   padding: 9px;
   border-radius: 12px;
-  background: var(--soft);
-  color: var(--blue);
+  background: var(--bs-primary-bg-subtle);
+  color: var(--bs-link-color);
 }
 .metric:nth-child(2) i {
-  background: var(--mint);
-  color: var(--green);
+  background: var(--bs-success-bg-subtle);
+  color: var(--bs-success-text-emphasis);
 }
 .metric:nth-child(3) i {
   background: #f2ebff;
@@ -307,13 +285,13 @@ header .btn:hover {
 .guide {
   position: absolute;
   width: 100%;
-  border-top: 1px dashed var(--border);
+  border-top: 1px dashed var(--bs-border-color);
 }
 .guide span,
 .column span {
   position: absolute;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--bs-secondary-color);
 }
 .guide span {
   right: calc(100% + 10px);
@@ -344,8 +322,8 @@ output {
   display: none;
   position: absolute;
   top: 0;
-  background: var(--ink);
-  color: var(--panel);
+  background: var(--bs-body-color);
+  color: var(--bs-body-bg);
   font-size: 13px;
   border-radius: 8px;
   padding: 7px 10px;
@@ -365,7 +343,7 @@ output {
 .empty {
   padding: 70px 0;
   text-align: center;
-  color: var(--muted);
+  color: var(--bs-secondary-color);
 }
 .ring,
 .ring div {
@@ -378,12 +356,12 @@ output {
   width: 142px;
   height: 142px;
   margin: 14px auto 10px;
-  background: conic-gradient(#2967ec var(--share), var(--border) 0);
+  background: conic-gradient(#2967ec var(--share), var(--bs-border-color) 0);
 }
 .ring div {
   width: 114px;
   height: 114px;
-  background: var(--panel);
+  background: var(--bs-body-bg);
 }
 .ring b {
   font-size: 25px;
@@ -391,7 +369,7 @@ output {
 }
 .legend {
   justify-content: space-between;
-  color: var(--ink);
+  color: var(--bs-body-color);
   min-height: 34px;
 }
 .legend span:before {
@@ -404,16 +382,16 @@ output {
   margin-right: 10px;
 }
 .legend:last-child span:before {
-  background: var(--border);
+  background: var(--bs-border-color);
 }
 .legend:hover {
-  color: var(--blue);
+  color: var(--bs-link-color);
 }
 .tables .card > .d-flex {
   padding: 18px;
 }
 .scroll {
-  border: 1px solid var(--border);
+  border: 1px solid var(--bs-border-color);
   border-radius: 16px;
 }
 .tables .scroll {
@@ -425,8 +403,8 @@ output {
 }
 .table th {
   font-size: 13px;
-  background: var(--bg);
-  color: var(--muted);
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-secondary-color);
 }
 .table td,
 .table th {
@@ -436,13 +414,13 @@ output {
   padding-block: 2px;
 }
 .status {
-  color: var(--green);
-  background: var(--mint);
+  color: var(--bs-success-text-emphasis);
+  background: var(--bs-success-bg-subtle);
   font-size: 12px;
 }
 .inactive {
-  background: var(--bg);
-  color: var(--muted);
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-secondary-color);
 }
 .filters .form-select {
   width: auto;
@@ -472,7 +450,7 @@ output {
 }
 .unread {
   padding: 10px;
-  background: var(--soft);
+  background: var(--bs-primary-bg-subtle);
   border-radius: 10px;
 }
 @media (min-width: 901px) {
@@ -591,13 +569,13 @@ output {
   }
   .directory tr {
     padding: 12px 16px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--bs-border-color);
     border-radius: 14px;
     margin-bottom: 12px;
-    background: var(--panel);
+    background: var(--bs-body-bg);
   }
   .tables tr {
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--bs-border-color);
     padding: 10px 14px;
   }
   .directory td,
@@ -614,19 +592,19 @@ output {
   }
   td[data-label]:before {
     content: attr(data-label);
-    color: var(--muted);
+    color: var(--bs-secondary-color);
     font-size: 13px;
     font-weight: 400;
     flex-shrink: 0;
   }
   .directory td.actions {
     justify-content: end;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--bs-border-color);
     padding: 6px 0 0;
     margin-top: 6px;
   }
   .actions button {
-    background: var(--bg);
+    background: var(--bs-tertiary-bg);
     padding: 0 18px;
   }
   .heading {
