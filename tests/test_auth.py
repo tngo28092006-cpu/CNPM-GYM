@@ -121,12 +121,52 @@ class LoginTest(AppTestCase):
                 db.session.add(Payment(amount=500000, paid_on=start))
             db.session.commit()
             result = dao.monthly_report(2026)
-            self.assertEqual(result["active"], 1)
+            # Ngày 28/02, gói 30 ngày mua ngày 31/01 vẫn còn hạn.
+            self.assertEqual(result["active"], 2)
             self.assertEqual(result["registrations"], [1, 1] + [0]*10)
             self.assertEqual(result["revenue"], [500000, 500000] + [0]*10)
             self.assertEqual(dao.monthly_report(2025)["revenue"][11], 500000)
             self.login("admin@example.org")
             self.assertIn("1.000.000 ₫", self.client.get("/admin?section=stats&year=2026").text)
+
+    def test_membership_expiry(self):
+        from datetime import date
+        from GymApp import dao
+        for start in [date(2026, 12, 22), date(2026, 1, 31), date(2028, 2, 29)]:
+            for months in (0, 1, 2, 3, 6, 12):
+                self.assertEqual((dao.expiry(start, months) - start).days, months * 30)
+
+    def test_update_expiry(self):
+        from datetime import date
+        from GymApp import dao
+        from GymApp.models import Member, Payment, Invoice
+        from GymApp.services import billing, admin
+        with app.app_context():
+            admin.init_catalog()
+            member = Member(code="A", name="Mai", phone="0901234567",
+                            registered=date(2026, 12, 22), months=1)
+            db.session.add(member)
+            db.session.flush()
+            # Mua lần đầu, gia hạn sớm rồi mua lại sau khi hết hạn.
+            for paid, end in [(date(2026, 12, 22), date(2027, 1, 22)),
+                              (date(2027, 1, 10), date(2027, 2, 22)),
+                              (date(2027, 3, 1), date(2027, 4, 1))]:
+                payment = Payment(member_code=member.code, paid_on=paid, amount=500000)
+                db.session.add(payment)
+                db.session.flush()
+                db.session.add(Invoice(member=member, member_name=member.name, plan_name="Cơ bản",
+                                       created=paid, months=1, amount=payment.amount,
+                                       payment_id=payment.id, valid_until=end))
+            billing.create_invoice(member, "GT_01")
+            db.session.commit()
+        result = app.test_cli_runner().invoke(args=["update-expiry"])
+        self.assertEqual(result.exit_code, 0, result.output)
+        with app.app_context():
+            self.assertEqual([i.valid_until for i in Invoice.query.order_by(Invoice.id)],
+                             [date(2027, 1, 21), date(2027, 2, 20), date(2027, 3, 31), None])
+            self.assertEqual(dao.membership_end(Member.query.one()), date(2027, 3, 31))
+            self.assertEqual(billing.update_expiry(), 0)
+            self.assertEqual(sum(p.amount for p in Payment.query), 1500000)
 
     def test_weekly_limit(self):
         from datetime import date, time
@@ -206,13 +246,14 @@ class LoginTest(AppTestCase):
             self.assertEqual(dao.monthly_report(year)["active"], 1)
             self.assertEqual(sum(dao.monthly_report(year)["revenue"]), 500000)
             first_end = dao.membership_end(Member.query.one())
+            self.assertEqual((first_end - payment.paid_on).days, 30)
 
         self.client.post("/reception", data=dict(csrf_token=token, action="renew", member=code, plan="GT_01"))
         with app.app_context():
             next_id = Invoice.query.filter_by(pending_code=code).one().id
         self.client.post(f"/reception/confirm/{next_id}", data=dict(csrf_token=token))
         with app.app_context():
-            self.assertEqual(dao.membership_end(Member.query.one()), dao.expiry(first_end, 1))
+            self.assertEqual((dao.membership_end(Member.query.one()) - first_end).days, 30)
             self.assertEqual(Payment.query.count(), 2)
         self.client.post("/logout", data=dict(csrf_token=token))
         self.login("cashier@example.org")

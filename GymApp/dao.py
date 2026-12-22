@@ -27,11 +27,11 @@ def today_vn():
     return now_vn().date()
 
 
-def expiry(start, months):
-    year, month = divmod(start.month - 1 + months, 12)
-    year += start.year
-    month += 1
-    return date(year, month, min(start.day, monthrange(year, month)[1]))
+# Mỗi tháng tập có 30 ngày. Ngày hết hạn là ngày đầu tiên không còn được tập.
+def expiry(start, months, previous_end=None):
+    if previous_end and previous_end > start:
+        start = previous_end
+    return start + timedelta(days=30 * months)
 
 
 # Hạn gói tập

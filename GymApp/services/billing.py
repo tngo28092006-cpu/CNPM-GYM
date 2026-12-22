@@ -71,7 +71,7 @@ def confirm_payment(invoice_id, receptionist):
 
     today = dao.today_vn()
     member = invoice.member
-    start = max(today, dao.membership_end(member))
+    end = dao.expiry(today, invoice.months, dao.membership_end(member))
     payment = Payment(member_code=member.code, amount=invoice.amount, paid_on=today)
     db.session.add(payment)
     db.session.flush()
@@ -79,12 +79,29 @@ def confirm_payment(invoice_id, receptionist):
     # Chỉ ghi nhận nếu phiếu vẫn đang chờ. Nếu không, route sẽ rollback cả khoản thu.
     updated = Invoice.query.filter_by(id=invoice_id, payment_id=None).update({
         "payment_id": payment.id, "confirmed_by": receptionist.email,
-        "valid_until": dao.expiry(start, invoice.months), "pending_code": None
+        "valid_until": end, "pending_code": None
     })
     if not updated:
         raise ValueError("Phiếu đã được thanh toán.")
     member.months = invoice.months
     return payment.id
+
+
+# Tính lại hạn các hóa đơn cũ theo thứ tự thanh toán của từng hội viên
+def update_expiry():
+    rows = db.session.query(Invoice, Payment.paid_on).join(
+        Payment, Invoice.payment_id == Payment.id
+    ).order_by(Invoice.member_code, Payment.paid_on, Payment.id)
+    ends = {}
+    changed = 0
+    for invoice, paid_on in rows:
+        code = invoice.member_code
+        ends[code] = dao.expiry(paid_on, invoice.months, ends.get(code))
+        if invoice.valid_until != ends[code]:
+            invoice.valid_until = ends[code]
+            changed += 1
+    db.session.commit()
+    return changed
 
 
 # Lịch sử thu tiền, gồm cả giao dịch trước khi có bảng hóa đơn

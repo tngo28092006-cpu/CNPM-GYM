@@ -148,23 +148,27 @@ def create_demo_revenue():
             continue
 
         months_ago, purchases = history[code]
-        first = today.replace(day=min(today.day, int(code[-2:]) + 3))
-        paid_on = expiry(first, -months_ago)
-        member.registered = paid_on
+        # Phân bổ giao dịch theo tháng dương lịch, tính hạn gói theo số ngày.
+        day = min(today.day, int(code[-2:]) + 3)
+        end = None
         for months in purchases:
+            year_offset, month = divmod(today.month - 1 - months_ago, 12)
+            paid_on = today.replace(year=today.year + year_offset, month=month + 1, day=day)
+            if end is None:
+                member.registered = paid_on
             plan = plans.get(months)
             if not plan or paid_on > today:
                 raise click.ClickException(f"Kiểm tra gói và ngày thanh toán mẫu của {code}.")
             payment = Payment(member_code=code, amount=plan.price, paid_on=paid_on)
             db.session.add(payment)
             db.session.flush()
-            end = expiry(paid_on, months)
+            end = expiry(paid_on, months, end)
             db.session.add(Invoice(member_code=code, member_name=member.name,
                                    plan_name=plan.name, months=months, amount=plan.price,
                                    created=paid_on, payment_id=payment.id,
                                    confirmed_by=Invoice.DEMO, valid_until=end))
             member.months = months
-            paid_on = end
+            months_ago -= months
             count += 1
             total += plan.price
     db.session.commit()

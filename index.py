@@ -18,6 +18,13 @@ app.add_template_filter(admin_panel.money, "money")
 login.user_loader(dao.get_user_by_id)
 
 
+@app.cli.command("update-expiry")
+def update_expiry():
+    """Tính lại hạn các gói đã thanh toán theo quy định 30 ngày/tháng."""
+    count = billing.update_expiry()
+    click.echo(f"Đã cập nhật ngày hết hạn của {count} hóa đơn.")
+
+
 # QTV
 @app.cli.command("init-admin")
 @click.option("--email", prompt="Email")
