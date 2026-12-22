@@ -15,7 +15,7 @@
             <form method="post">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div class="row g-3">
-                    <label class="col-lg-5 col-sm-6">Hội viên
+                    <label class="col-md-8">Hội viên
                         <select name="member_code" class="form-select mt-1" required>
                             <option value="">Chọn hội viên</option>
                             {% for m in members %}
@@ -25,15 +25,10 @@
                             {% endfor %}
                         </select>
                     </label>
-                    <label class="col-lg-3 col-sm-6">Ngày tập
+                    <label class="col-md-4">Ngày tập
                         <input type="date" class="form-control mt-1" name="day" min="{{ today_vn() }}"
                                value="{{ request.form.get('day', today_vn()) }}" required>
                     </label>
-                    {% for key, title in [('starts', 'Bắt đầu'), ('ends', 'Kết thúc')] %}
-                        <label class="col-lg-2 col-6">{{ title }}
-                            <input type="time" class="form-control mt-1" name="{{ key }}" value="{{ request.form.get(key, '') }}" required>
-                        </label>
-                    {% endfor %}
                 </div>
                 <div id="exercises">
                     {% set sets = request.form.getlist('sets') %}

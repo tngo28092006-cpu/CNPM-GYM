@@ -5,14 +5,18 @@
         <table class="table align-middle mb-0">
             {% set person = 'Hội viên' if role == 'Huấn luyện viên' else 'Huấn luyện viên' %}
             <thead>
-                <tr><th>Ngày tập</th><th>Giờ tập</th><th>{{ person }}</th><th>Bài tập · Hiệp × Lần</th><th>Trạng thái</th></tr>
+                <tr><th>Ngày tập</th><th>{{ person }}</th><th>Bài tập · Hiệp × Lần</th><th>Trạng thái</th></tr>
             </thead>
             <tbody>
                 {% for w, name in workouts %}
                 <tr>
-                    <td data-label="Ngày tập">{{ w.day.strftime('%d/%m/%Y') }}</td>
-                    <td data-label="Giờ tập">
-                        {{ w.starts.strftime('%H:%M') }}{% if w.detail %} – {{ w.detail.ends.strftime('%H:%M') }}{% endif %}
+                    <td data-label="Ngày tập">
+                        <div>
+                            {{ w.day.strftime('%d/%m/%Y') }}
+                            {% if not w.detail or w.starts != w.detail.ends %}
+                                <small class="d-block">{{ w.starts.strftime('%H:%M') }}{% if w.detail %} – {{ w.detail.ends.strftime('%H:%M') }}{% endif %}</small>
+                            {% endif %}
+                        </div>
                     </td>
                     <td data-label="{{ person }}">
                         {{ name ~ ' · ' ~ w.member_code if role == 'Huấn luyện viên' else w.trainer }}

@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from unittest.mock import patch
 
 from tests.test_auth import AppTestCase
@@ -46,7 +46,7 @@ class TrainingTest(AppTestCase):
         self.login(name + "@example.org")
 
     def book(self, **changes):
-        data = dict(member_code="A", day="2026-12-21", starts="10:00", ends="11:00",
+        data = dict(member_code="A", day="2026-12-21",
                     exercise_code=["BT_001", "BT_002"], sets=["3", "4"], reps=["12", "8"],
                     csrf_token=self.token("/trainer"))
         data.update(changes)
@@ -54,6 +54,7 @@ class TrainingTest(AppTestCase):
 
     def test_schedule(self):
         page = self.client.get("/trainer").text
+        self.assertNotIn('type="time"', page)
         self.assertIn("Học viên A", page)
         self.assertNotIn("Học viên C", page)
         self.assertEqual(self.book(member_code="C").status_code, 400)
@@ -62,7 +63,9 @@ class TrainingTest(AppTestCase):
         self.assertIn("Squat", self.client.get("/trainer").text)
         self.switch("member")
         page = self.client.get("/member").text
-        self.assertIn("10:00 – 11:00", page)
+        self.assertIn("21/12/2026", page)
+        self.assertNotIn("00:00", page)
+        self.assertNotIn("Giờ tập", page)
         self.assertIn("3 × 12", page)
         self.assertIn("4 × 8", page)
         self.assertEqual(self.client.post("/trainer", data=dict(csrf_token=self.token("/member"))).status_code, 403)
@@ -72,25 +75,33 @@ class TrainingTest(AppTestCase):
             self.assertEqual(db.session.get(MemberTrainer, "A").trainer_id, self.trainer)
             self.assertEqual(Payment.query.count(), 0)
 
-    def test_conflicts(self):
+    def test_old_schedule(self):
+        with app.app_context():
+            db.session.add(Workout(member_code="A", day=date(2026, 12, 22), starts=time(10),
+                                   trainer="An", status="Đã lên lịch",
+                                   detail=WorkoutDetail(trainer_id=self.trainer, ends=time(11))))
+            db.session.commit()
         self.assertEqual(self.book().status_code, 302)
-        for start, end in [("10:00", "11:00"), ("09:30", "10:15"), ("10:55", "11:30"),
-                           ("09:45", "11:15"), ("10:10", "10:45")]:
-            self.assertIn("Trùng lịch", self.book(member_code="B", starts=start, ends=end).text)
-        self.assertEqual(self.book(starts="11:00", ends="12:00").status_code, 302)
-        self.assertEqual(self.book(starts="09:30", ends="10:00").status_code, 302)
+        page = self.client.get("/trainer").text
+        self.assertIn("10:00 – 11:00", page)
+        self.assertNotIn("00:00", page)
+
+    def test_same_day(self):
+        self.assertEqual(self.book().status_code, 302)
+        self.assertIn("đã được lưu", self.book().text)
+        self.assertEqual(self.book(member_code="B").status_code, 302)
+        self.assertEqual(self.book(reps=["8", "10"]).status_code, 302)
         self.switch("member")
         self.choose(self.other)
         self.switch("trainer")
         self.assertEqual(self.book().status_code, 400)
         self.switch("other")
         self.assertNotIn("3 × 12", self.client.get("/trainer").text)
-        self.assertIn("Trùng lịch", self.book().text)
+        self.assertEqual(self.book(day="2026-12-22").status_code, 302)
         self.assertEqual(self.book(member_code="C").status_code, 302)
 
     def test_validation(self):
-        cases = [dict(day="2026-12-20"), dict(starts="08:59"), dict(ends="10:00"),
-                 dict(starts="25:00"), dict(day="2026-02-30"), dict(day="2027-01-01"),
+        cases = [dict(day="2026-12-20"), dict(day=""), dict(day="2026-02-30"), dict(day="2027-01-01"),
                  dict(sets=["1"]), dict(reps=["0", "1"]), dict(sets=["-2", "1"]),
                  dict(exercise_code=["BT_001", "BT_006"]), dict(exercise_code=["BT_001", "invalid"]),
                  dict(sets=["1", "2.5"]), dict(sets=["1", "9999999999"])]

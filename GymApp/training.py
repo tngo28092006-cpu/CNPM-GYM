@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, time
 
 from GymApp import dao, db
 from GymApp.models import (Employee, Exercise, Member, MemberTrainer, User, UserRole,
@@ -42,8 +42,6 @@ def workout_items(form):
 # Lập lịch tập
 def create_workout(trainer, form):
     code = form.get("member_code", "").strip()
-    # Khóa HLV và hội viên trong lúc kiểm tra để tránh hai lượt lưu cùng giờ.
-    User.query.filter_by(id=trainer.id).with_for_update().one()
     member = (Member.query.join(MemberTrainer)
               .filter(Member.code == code, MemberTrainer.trainer_id == trainer.id)
               .with_for_update().first())
@@ -52,35 +50,34 @@ def create_workout(trainer, form):
 
     try:
         day = date.fromisoformat(form.get("day", ""))
-        starts = datetime.strptime(form.get("starts", ""), "%H:%M").time()
-        ends = datetime.strptime(form.get("ends", ""), "%H:%M").time()
     except ValueError:
-        raise ValueError("Kiểm tra lại ngày và giờ tập.") from None
+        raise ValueError("Ngày tập không hợp lệ.") from None
 
-    now = dao.now_vn()
-    if day < now.date() or (day == now.date() and starts <= now.time()):
-        raise ValueError("Giờ bắt đầu phải ở tương lai.")
-    if ends <= starts:
-        raise ValueError("Giờ kết thúc phải sau giờ bắt đầu trong cùng ngày.")
+    if day < dao.today_vn():
+        raise ValueError("Không thể lập lịch cho ngày đã qua.")
     if not member.registered <= day < dao.membership_end(member):
         raise ValueError("Hội viên không có gói tập còn hạn vào ngày đã chọn.")
 
-    # Hai buổi liên tiếp được phép dùng chung mốc kết thúc và bắt đầu.
-    busy = (Workout.query.outerjoin(WorkoutDetail)
-            .filter(Workout.day == day, Workout.status != "Đã hủy",
-                    db.or_(Workout.member_code == member.code, WorkoutDetail.trainer_id == trainer.id),
-                    Workout.starts < ends,
-                    db.or_(WorkoutDetail.ends > starts,
-                           db.and_(WorkoutDetail.ends.is_(None), Workout.starts >= starts)))
-            .with_for_update().first())
-    if busy:
-        raise ValueError("Trùng lịch của hội viên hoặc huấn luyện viên. Vui lòng chọn giờ khác.")
+    items = workout_items(form)
+    # Chặn lưu lặp cùng nội dung, vẫn cho phép nhiều buổi khác nhau trong ngày.
+    existing = (Workout.query.join(WorkoutDetail)
+                .filter(Workout.member_code == member.code, Workout.day == day,
+                        Workout.status != "Đã hủy", WorkoutDetail.trainer_id == trainer.id,
+                        Workout.starts == WorkoutDetail.ends)
+                .with_for_update().all())
+
+    def exercises(rows):
+        return [(item.exercise_code, item.sets, item.reps) for item in rows]
+
+    if any(exercises(w.items) == exercises(items) for w in existing):
+        raise ValueError("Lịch tập này đã được lưu cho hội viên trong ngày đã chọn.")
 
     employee = Employee.query.filter_by(user_id=trainer.id).first()
     name = employee.name if employee else trainer.email.split("@")[0]
-    workout = Workout(member_code=member.code, trainer=name[:80], day=day, starts=starts,
-                      status="Đã lên lịch", items=workout_items(form),
-                      detail=WorkoutDetail(trainer_id=trainer.id, ends=ends))
+    # Hai cột giờ trong CSDL cũ bắt buộc có giá trị. Hai giờ bằng nhau biểu thị lịch chỉ có ngày.
+    workout = Workout(member_code=member.code, trainer=name[:80], day=day, starts=time.min,
+                      status="Đã lên lịch", items=items,
+                      detail=WorkoutDetail(trainer_id=trainer.id, ends=time.min))
     db.session.add(workout)
 
 
@@ -92,4 +89,4 @@ def schedule(user, member_code=None):
         rows = rows.join(WorkoutDetail).filter(WorkoutDetail.trainer_id == user.id)
     else:
         rows = rows.filter(Workout.member_code == member_code)
-    return rows.order_by(Workout.day < dao.today_vn(), Workout.day, Workout.starts).all()
+    return rows.order_by(Workout.day < dao.today_vn(), Workout.day, Workout.id).all()
