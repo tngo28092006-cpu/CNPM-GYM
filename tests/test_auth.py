@@ -220,7 +220,9 @@ class LoginTest(AppTestCase):
         self.assertIn("500.000 ₫", history)
         self.assertIn("900.000 ₫", history)
         self.assertNotIn("500.000 ₫", self.client.get("/cashier?q=unknown").text)
-        self.assertIn("receptionist@example.org", self.client.get("/cashier/invoices/1").text)
+        receipt = self.client.get("/cashier/invoices/1").text
+        self.assertIn("receptionist@example.org", receipt)
+        self.assertNotIn("In hóa đơn", receipt)
         self.client.post("/logout", data=dict(csrf_token=self.token("/cashier")))
         self.assertEqual(self.login(data["phone"], "testpass1").location, "/member")
         self.assertIn("Gói còn hạn", self.client.get("/member").text)
@@ -300,7 +302,10 @@ class LoginTest(AppTestCase):
         receipt = self.client.get(f"/cashier/invoices/{demo_id}").text
         self.assertIn(f"HD_{demo_id:04}", receipt)
         self.assertNotIn("Hóa đơn mẫu", receipt)
-        self.assertIn("Không có giá trị thanh toán", receipt)
+        self.assertNotIn("Không có giá trị thanh toán", receipt)
+        self.assertNotIn("In hóa đơn", receipt)
+        self.assertIn("Tổng đã thu", receipt)
+        self.assertIn("Ngày hết hạn", receipt)
 
     def test_member_password(self):
         from datetime import date
