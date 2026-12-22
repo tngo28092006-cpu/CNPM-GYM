@@ -21,9 +21,6 @@
     </div>
     <button class="btn btn-primary px-3">Xem</button>
 </form>
-{% if report.demo_total %}
-    <p class="alert alert-info">Trong tổng doanh thu {{ period }}, có {{ money(report.demo_total) }} từ giao dịch mẫu.</p>
-{% endif %}
 <div class="row g-3 mb-3">
     {% for title, value in [
         ("Hội viên còn hạn hôm nay", report.active),
