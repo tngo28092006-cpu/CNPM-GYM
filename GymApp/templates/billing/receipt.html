@@ -1,12 +1,12 @@
 {% extends "layout/portal.html" %}
 {% set home, symbol, nav_title = 'cashier', 'receipt', 'Lịch sử thu tiền' %}
 {% set label = 'Chi tiết hóa đơn' %}
-{% set subtitle = 'Thông tin giao dịch đã được lễ tân xác nhận.' %}
+{% set subtitle = 'Thông tin giao dịch và gói tập của hội viên.' %}
 {% block content %}
 <article class="card mx-auto p-4 col-lg-7">
     <div class="text-primary fw-bold mb-2">NPTGym · HD_{{ '%04d'|format(payment.id) }}</div>
     {% if invoice and invoice.is_demo %}
-        <p class="alert alert-info fw-bold">Hóa đơn mẫu · Không có giá trị thanh toán</p>
+        <p class="alert alert-info fw-bold">Không có giá trị thanh toán</p>
     {% endif %}
     <h2 class="fs-4 fw-bold">Hóa đơn thanh toán</h2>
     <p class="text-success mt-2">Đã thu ngày {{ payment.paid_on.strftime('%d/%m/%Y') }}</p>

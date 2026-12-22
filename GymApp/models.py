@@ -33,17 +33,6 @@ class User(UserMixin, db.Model):
     )
 
 
-# QTV
-
-# Lễ tân
-
-# Thu ngân
-
-# Hội viên
-
-# HLV
-
-
 # Hội viên
 class Member(db.Model):
     __tablename__ = "gym_members"

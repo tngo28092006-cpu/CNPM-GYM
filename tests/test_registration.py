@@ -5,7 +5,8 @@ from werkzeug.security import check_password_hash
 
 from tests.test_auth import AppTestCase
 from index import app
-from GymApp import admin, dao, db
+from GymApp import dao, db
+from GymApp.services import admin
 from GymApp.models import Invoice, Member, MemberInfo, Payment, User, UserRole
 
 
@@ -93,7 +94,7 @@ class RegistrationTest(AppTestCase):
 
     @patch.dict(os.environ, SMTP_HOST="smtp.example.org", SMTP_PORT="587",
                 SMTP_USER="gym@example.org", SMTP_PASSWORD="test-only")
-    @patch("GymApp.mail.smtplib.SMTP")
+    @patch("GymApp.services.mail.smtplib.SMTP")
     def test_confirmation_email(self, smtp):
         self.assertIn("Đăng ký thành công", self.register().text)
         server = smtp.return_value

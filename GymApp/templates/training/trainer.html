@@ -1,17 +1,16 @@
 {% extends "layout/portal.html" %}
+{% from "layout/components.html" import contact, gym_pass %}
 {% set home, symbol, nav_title = 'trainer_home', 'calendar-week', 'Lịch tập và hồ sơ' %}
 {% set label = 'Lịch tập' %}
 {% set subtitle = 'Mỗi hội viên được tập tối đa ' ~ limit ~ ' ngày mỗi tuần.' %}
 {% block content %}
 <div class="row g-4">
-    <div class="col-xl-5">{% include "layout/pass.html" %}</div>
+    <div class="col-xl-5">{{ gym_pass(role, display_name, email=current_user.email) }}</div>
     <div class="col-xl-7">
         <section class="card h-100 p-4">
             <h2 class="panel-title"><i class="bi bi-person"></i>Thông tin tài khoản</h2>
-            {% include "layout/contact.html" %}
+            {{ contact(role, current_user) }}
         </section>
-    </div>
-    <div class="col-12">
     </div>
     <script defer src="{{ url_for('static', filename='js/trainer.js') }}"></script>
     <section class="card p-3 p-md-4">
@@ -79,6 +78,6 @@
         </form>
         {% endif %}
     </section>
-    <div class="col-12">{% include "layout/workouts.html" %}</div>
+    <div class="col-12">{% include "training/workouts.html" %}</div>
 </div>
 {% endblock %}

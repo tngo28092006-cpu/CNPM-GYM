@@ -1,0 +1,57 @@
+{% macro contact(role, user) %}
+<dl class="contact mb-0">
+    <div><dt>Vai trò</dt><dd>{{ role }}</dd></div>
+    <div><dt>Email</dt><dd class="text-break">{{ user.email }}</dd></div>
+    <div><dt>Số điện thoại</dt><dd>{{ user.phone }}</dd></div>
+</dl>
+{% endmacro %}
+
+{% macro gym_pass(role, display_name, member=none, email=none) %}
+<section class="gym-pass rounded-4 p-4 d-flex flex-column justify-content-between gap-4 h-100">
+    <div class="d-flex justify-content-between align-items-center">
+        <strong class="fst-italic fs-4">NPT<span>GYM</span></strong>
+        <i class="bi bi-person-badge fs-3" aria-hidden="true"></i>
+    </div>
+    <div>
+        <div class="pass-caption">{{ role }}</div>
+        <h2 class="fs-3 fw-bold text-break mt-1 mb-0">{{ display_name }}</h2>
+    </div>
+    {% if role == 'Hội viên' %}
+        <div class="d-flex justify-content-between gap-2 flex-wrap">
+            <div><div class="pass-caption">Mã hội viên</div><strong>{{ member.code }}</strong></div>
+            <div><div class="pass-caption">Ngày đăng ký</div><strong>{{ member.registered.strftime('%d/%m/%Y') }}</strong></div>
+        </div>
+    {% else %}
+        <div class="text-break">{{ email }}</div>
+    {% endif %}
+</section>
+{% endmacro %}
+
+{% macro password_fields(required=false) %}
+<label>Mật khẩu mới<input class="form-control"
+                          name="password"
+                          type="password"
+                          minlength="8"
+                          maxlength="128"
+                          autocomplete="new-password"
+                          placeholder="Ít nhất 8 ký tự"
+                          {% if required %}required{% endif %}></label>
+<label>Xác nhận mật khẩu<input class="form-control"
+                               name="confirm"
+                               type="password"
+                               minlength="8"
+                               maxlength="128"
+                               autocomplete="new-password"
+                               {% if required %}required{% endif %}></label>
+{% endmacro %}
+
+{% macro plan_select(plans, optional=false) %}
+<select class="form-select" id="plan" name="plan" {% if not optional %}required{% endif %}>
+    <option value="">{{ 'Chọn gói sau' if optional else 'Chọn gói tập' }}</option>
+    {% for plan in plans %}
+        <option value="{{ plan.code }}" {% if request.form.get('plan') == plan.code %}selected{% endif %}>
+            {{ plan.months }} tháng · {{ plan.price|money }} · {{ plan.name }}
+        </option>
+    {% endfor %}
+</select>
+{% endmacro %}

@@ -10,7 +10,8 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
 
-from GymApp import admin, db, ROOT
+from GymApp import db, ROOT
+from GymApp.services import admin
 from GymApp.dao import expiry, today_vn
 from GymApp.models import Invoice, Member, MemberInfo, Payment, Plan, User, UserRole
 

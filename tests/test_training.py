@@ -3,7 +3,8 @@ from unittest.mock import patch
 
 from tests.test_auth import AppTestCase
 from index import app
-from GymApp import db, admin
+from GymApp import db
+from GymApp.services import admin
 from GymApp.models import (Member, MemberInfo, MemberTrainer, Payment, TrainingRule, User,
                            UserRole, Workout, WorkoutDetail, WorkoutExercise)
 

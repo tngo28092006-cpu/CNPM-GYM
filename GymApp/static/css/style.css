@@ -80,7 +80,8 @@ body:has(.login) {
   font-weight: 600;
   margin-bottom: 6px;
 }
-.registration .form-select, #plan {
+.registration .form-select, #plan, select[name="trainer_id"] {
+  min-width: 0;
   text-overflow: ellipsis;
 }
 .logo {

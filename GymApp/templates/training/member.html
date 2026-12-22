@@ -1,4 +1,5 @@
 {% extends "layout/portal.html" %}
+{% from "layout/components.html" import gym_pass, password_fields, plan_select %}
 {% set home, symbol, nav_title = 'member_home', 'person-vcard', 'Thẻ hội viên' %}
 {% set label = 'Thẻ hội viên' %}
 {% set subtitle = 'Gói tập, huấn luyện viên và lịch tập của bạn.' %}
@@ -14,7 +15,7 @@
 
 {% block content %}
 <div class="row g-4">
-    <div class="col-xl-5">{% include "layout/pass.html" %}</div>
+    <div class="col-xl-5 align-self-start">{{ gym_pass(role, display_name, member) }}</div>
     <div class="col-xl-7">
         <section class="card p-4 h-100">
             <h2 class="panel-title"><i class="bi bi-calendar-check"></i>Gói tập của tôi</h2>
@@ -35,39 +36,52 @@
                         <strong class="d-block fs-4 text-primary">{{ (end - today_vn()).days if active else 0 }} ngày</strong>
                     </div>
                 </div>
-            {% elif not pending %}
+            {% else %}
                 <div class="my-auto">
                     <strong class="fs-5">Chưa có gói tập</strong>
-                    <p class="text-secondary mb-0 mt-2">Chọn gói bên dưới hoặc đăng ký trực tiếp tại quầy lễ tân.</p>
+                    <p class="text-secondary mb-0 mt-2">
+                        {% if pending %}Gói tập sẽ được kích hoạt khi lễ tân xác nhận thanh toán.
+                        {% else %}Chọn gói bên dưới hoặc đăng ký trực tiếp tại quầy lễ tân.{% endif %}
+                    </p>
                 </div>
-            {% endif %}
-            {% if pending %}
-                <div class="alert alert-warning mt-3 mb-0">
-                    <strong>Chờ thanh toán</strong>
-                    <div class="d-flex flex-wrap justify-content-between gap-2 mt-1">
-                        <span>{{ pending.plan_name }} · {{ pending.months }} tháng</span>
-                        <strong>{{ pending.amount|money }}</strong>
-                    </div>
-                </div>
-                <p class="mt-3 mb-0 text-secondary">Gói tập được kích hoạt sau khi lễ tân xác nhận đã nhận tiền.</p>
-            {% elif plans %}
-                <form method="post" action="{{ url_for('register_plan') }}" class="border-top mt-3 pt-3">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <label class="fw-semibold mb-2" for="plan">{{ 'Gia hạn gói tập' if active else 'Đăng ký gói tập' }}</label>
-                    {% include "layout/plan_select.html" %}
-                    <small class="d-block mt-2">Thanh toán tại quầy lễ tân.{% if active %} Gói mới sẽ nối tiếp gói hiện tại.{% endif %}</small>
-                    <button class="btn btn-primary mt-3">Đăng ký gói tập</button>
-                </form>
             {% endif %}
         </section>
     </div>
-    <div class="col-12">
-        <section class="card p-4">
+</div>
+
+<div class="row g-4 mt-0">
+    {% if pending or plans %}
+    <div class="col-xl-7 order-xl-last">
+        <section class="card p-3 p-md-4 h-100">
+            {% if pending %}
+                <h2 class="panel-title"><i class="bi bi-receipt"></i>Chờ thanh toán</h2>
+                <div class="d-flex flex-wrap justify-content-between gap-2">
+                    <span>{{ pending.plan_name }} · {{ pending.months }} tháng</span>
+                    <strong>{{ pending.amount|money }}</strong>
+                </div>
+                <small class="mt-2">Vui lòng thanh toán tại quầy lễ tân.</small>
+            {% else %}
+                <h2 class="panel-title">
+                    <i class="bi bi-credit-card"></i>
+                    <label for="plan">{{ 'Gia hạn gói tập' if active else 'Đăng ký gói tập' }}</label>
+                </h2>
+                <form method="post" action="{{ url_for('register_plan') }}" class="d-flex flex-column flex-sm-row gap-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {{ plan_select(plans) }}
+                    <button class="btn btn-primary flex-shrink-0">{{ 'Gia hạn' if active else 'Đăng ký' }}</button>
+                </form>
+                <small class="mt-2">Thanh toán tại quầy lễ tân.{% if active %} Gói mới sẽ nối tiếp gói hiện tại.{% endif %}</small>
+            {% endif %}
+        </section>
+    </div>
+    {% endif %}
+    <div class="{{ 'col-xl-5' if pending or plans else 'col-12' }}">
+        <section class="card p-3 p-md-4 h-100">
             <h2 class="panel-title"><i class="bi bi-person-badge"></i>Huấn luyện viên cá nhân</h2>
             {% if trainers %}
-                <form method="post" action="{{ url_for('select_trainer') }}" class="d-flex flex-wrap gap-2">
+                <form method="post" action="{{ url_for('select_trainer') }}" class="d-flex flex-column flex-sm-row gap-2">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <select class="form-select w-auto flex-grow-1 mw-100" name="trainer_id"
+                    <select class="form-select" name="trainer_id"
                             aria-label="Chọn huấn luyện viên" required>
                         <option value="">Chọn huấn luyện viên</option>
                         {% for trainer in trainers %}
@@ -76,15 +90,15 @@
                             </option>
                         {% endfor %}
                     </select>
-                    <button class="btn btn-primary">Lưu lựa chọn</button>
+                    <button class="btn btn-primary flex-shrink-0">Lưu lựa chọn</button>
                 </form>
             {% else %}
                 <p class="mb-0 text-secondary">Hiện chưa có huấn luyện viên.</p>
             {% endif %}
         </section>
     </div>
-    <div class="col-12">{% include "layout/workouts.html" %}</div>
 </div>
+<div class="mt-4">{% include "training/workouts.html" %}</div>
 
 {# Đổi mật khẩu hội viên #}
 <div id="change-password" class="modal" tabindex="-1" aria-labelledby="password-title">
@@ -103,8 +117,7 @@
                 <label>Mật khẩu hiện tại
                     <input class="form-control" type="password" name="current" autocomplete="current-password" required>
                 </label>
-                {% set required_password = true %}
-                {% include "layout/password.html" %}
+                {{ password_fields(required=true) }}
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-danger" data-bs-dismiss="modal">Hủy</button>

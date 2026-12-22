@@ -1,4 +1,5 @@
 {# Tài khoản #}
+{% from "layout/components.html" import password_fields %}
 <div tabindex="-1"
      id="profile"
      aria-labelledby="title-profile"
@@ -31,7 +32,7 @@
                                             required>
                 </label>
                 <small>Để trống hai ô bên dưới nếu không đổi mật khẩu.</small>
-                {% include "layout/password.html" %}
+                {{ password_fields() }}
                 <p class="alert alert-danger mt-2 mb-0" role="alert"></p>
             </div>
             <div class="modal-footer">

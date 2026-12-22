@@ -1,4 +1,5 @@
 {% extends "layout/base.html" %}
+{% from "layout/components.html" import contact %}
 {% block title %}{{ role }}{% endblock %}
 {% set display_name = member.name if role == 'Hội viên' else current_user.email.split('@')[0] %}
 {% block body %}
@@ -64,12 +65,11 @@
                 <button class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body p-4">
-                {% include "layout/contact.html" %}
+                {{ contact(role, current_user) }}
                 {% block profile_actions %}{% endblock %}
             </div>
         </div>
     </div>
 </div>
 {% endblock %}
-<script defer src="{{ url_for('static', filename='js/menu.js') }}"></script>
 {% endblock %}

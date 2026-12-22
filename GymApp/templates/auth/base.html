@@ -1,0 +1,23 @@
+{% extends "layout/base.html" %}
+{% block body %}
+    <main class="login container-fluid d-flex align-items-center justify-content-center flex-grow-1">
+        <form class="signin {% if registration %}registration {% endif %}card rounded-4 shadow-sm w-100" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="logo text-center fw-bold fst-italic">NPT<span>GYM</span></div>
+            {% block heading %}{% endblock %}
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+                <p class="alert alert-{{ category }}" role="status">{{ message }}</p>
+            {% endfor %}
+            {% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
+            {% block fields %}{% endblock %}
+        </form>
+    </main>
+    <footer class="d-flex flex-column flex-md-row-reverse align-items-center justify-content-between gap-2 border-top py-3 px-4 text-body-secondary">
+        <div class="d-flex gap-3 fw-bold">
+            <span>Điều khoản</span>
+            <span>Bảo mật</span>
+            <span>Liên hệ hỗ trợ</span>
+        </div>
+        <span>© 2026 NPTGym</span>
+    </footer>
+{% endblock %}

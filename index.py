@@ -6,9 +6,9 @@ from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from GymApp import billing, create_app, dao, db, login, training
-from GymApp.mail import send_registration
-from GymApp import admin as admin_panel
+from GymApp import create_app, dao, db, login
+from GymApp.services import admin as admin_panel, billing, training
+from GymApp.services.mail import send_registration
 from GymApp.models import (Exercise, Invoice, Member, MemberInfo, MemberTrainer, Payment, Plan,
                            TrainingRule, User, UserRole)
 
@@ -90,7 +90,7 @@ def login_view():
             login_user(user, remember="remember" in request.form)
             return redirect(url_for(HOME[user.role]))
         error = "Thông tin đăng nhập không đúng hoặc tài khoản chưa được kích hoạt."
-    return render_template("login.html", error=error)
+    return render_template("auth/login.html", error=error)
 
 
 # Đăng ký hội viên trực tuyến
@@ -121,7 +121,7 @@ def register_view():
             send_registration(request.form["email"].strip().lower(), message)
             return redirect(url_for("login_view"))
 
-    return render_template("register.html", error=error, today=dao.today_vn(),
+    return render_template("auth/register.html", error=error, today=dao.today_vn(),
                            plans=Plan.query.order_by(Plan.months).all()), 400 if error else 200
 
 
@@ -230,7 +230,7 @@ def reception():
             db.session.rollback()
             flash("Trùng thông tin hội viên hoặc đã có phiếu đang chờ.", "danger")
 
-    return render_template("reception.html", role="Lễ tân", today=dao.today_vn(),
+    return render_template("billing/reception.html", role="Lễ tân", today=dao.today_vn(),
                            plans=Plan.query.order_by(Plan.months).all(),
                            pending=Invoice.query.options(db.joinedload(Invoice.member))
                            .filter_by(payment_id=None).order_by(Invoice.id.desc()).all())
@@ -259,7 +259,7 @@ def cashier():
         abort(403)
     query = request.args.get("q", "").strip()
     history = billing.history(query).paginate(per_page=15, error_out=False)
-    return render_template("cashier/index.html", role="Thu ngân", history=history, query=query)
+    return render_template("billing/cashier.html", role="Thu ngân", history=history, query=query)
 
 
 @app.get("/cashier/invoices/<int:payment_id>")
@@ -270,7 +270,7 @@ def receipt(payment_id):
     payment = db.get_or_404(Payment, payment_id)
     invoice = Invoice.query.filter_by(payment_id=payment_id).first()
     member = db.session.get(Member, payment.member_code) if payment.member_code else None
-    return render_template("cashier/receipt.html", role="Thu ngân", payment=payment,
+    return render_template("billing/receipt.html", role="Thu ngân", payment=payment,
                            invoice=invoice, member=member)
 
 
@@ -302,7 +302,7 @@ def member_home():
 
     end = dao.membership_end(member)
     pending = Invoice.query.filter_by(pending_code=member.code).first()
-    return render_template("member.html", role="Hội viên", member=member, info=info, end=end,
+    return render_template("training/member.html", role="Hội viên", member=member, info=info, end=end,
                            active=member.registered <= dao.today_vn() < end, pending=pending,
                            plans=Plan.query.order_by(Plan.months).all() if not pending else [],
                            trainers=training.trainers(), assignment=db.session.get(MemberTrainer, member.code),
@@ -372,7 +372,7 @@ def trainer_home():
     members = (Member.query.join(MemberTrainer).filter(MemberTrainer.trainer_id == current_user.id)
                .order_by(Member.name).all())
     exercises = Exercise.query.filter_by(status="Đang sử dụng").order_by(Exercise.code).all()
-    return render_template("trainer.html", role="Huấn luyện viên", members=members,
+    return render_template("training/trainer.html", role="Huấn luyện viên", members=members,
                            exercises=exercises, workouts=training.schedule(current_user),
                            limit=TrainingRule.weekly_limit()), 400 if request.method == "POST" else 200
 

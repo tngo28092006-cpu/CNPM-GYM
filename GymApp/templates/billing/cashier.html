@@ -16,9 +16,7 @@
             <tbody>
             {% for payment, invoice, member in history.items %}
                 <tr>
-                    <td data-label="Hóa đơn">HD_{{ '%04d'|format(payment.id) }}
-                        {% if invoice and invoice.is_demo %}<span class="badge text-bg-info">Mẫu</span>{% endif %}
-                    </td>
+                    <td data-label="Hóa đơn">HD_{{ '%04d'|format(payment.id) }}</td>
                     <td data-label="Ngày thu">{{ payment.paid_on.strftime('%d/%m/%Y') }}</td>
                     <td data-label="Hội viên">
                         <a href="{{ url_for('cashier', q=payment.member_code) }}">

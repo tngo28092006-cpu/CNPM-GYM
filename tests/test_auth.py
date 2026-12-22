@@ -65,7 +65,7 @@ class LoginTest(AppTestCase):
             db.session.rollback()
 
     def test_management(self):
-        from GymApp.admin import init_catalog
+        from GymApp.services.admin import init_catalog
         from GymApp.models import Exercise, Plan
         with app.app_context():
             init_catalog()
@@ -158,7 +158,7 @@ class LoginTest(AppTestCase):
 
     def test_counter(self):
         from GymApp import dao
-        from GymApp.admin import init_catalog
+        from GymApp.services.admin import init_catalog
         from GymApp.models import Invoice, Payment, Plan, Member, MemberInfo
 
         with app.app_context():
@@ -274,7 +274,7 @@ class LoginTest(AppTestCase):
         from datetime import date
         from unittest.mock import patch
         from setup_mysql import create_demo_members, create_demo_revenue
-        from GymApp.admin import init_catalog
+        from GymApp.services.admin import init_catalog
         from GymApp.models import Invoice, Payment, Member
         from GymApp import dao
         with app.app_context(), patch("setup_mysql.today_vn", return_value=date(2025, 12, 21)):
@@ -291,6 +291,16 @@ class LoginTest(AppTestCase):
             self.assertEqual(dao.monthly_report(2025)["demo_total"], sum(p.amount for p in Payment.query) - 123000)
             create_demo_revenue()
             self.assertEqual(Payment.query.count(), first)
+            demo_id = Invoice.query.filter_by(confirmed_by=Invoice.DEMO).first().payment_id
+
+        self.login("cashier@example.org")
+        history = self.client.get("/cashier").text
+        self.assertIn("HD_", history)
+        self.assertNotIn(">Mẫu<", history)
+        receipt = self.client.get(f"/cashier/invoices/{demo_id}").text
+        self.assertIn(f"HD_{demo_id:04}", receipt)
+        self.assertNotIn("Hóa đơn mẫu", receipt)
+        self.assertIn("Không có giá trị thanh toán", receipt)
 
     def test_member_password(self):
         from datetime import date
