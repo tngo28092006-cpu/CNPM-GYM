@@ -127,7 +127,15 @@ class LoginTest(AppTestCase):
             self.assertEqual(result["revenue"], [500000, 500000] + [0]*10)
             self.assertEqual(dao.monthly_report(2025)["revenue"][11], 500000)
             self.login("admin@example.org")
-            self.assertIn("1.000.000 ₫", self.client.get("/admin?section=stats&year=2026").text)
+            page = self.client.get("/admin?section=stats").text
+            self.assertIn("Doanh thu tháng 02/2026", page)
+            self.assertIn("500.000 ₫", page)
+            self.assertNotIn("1.000.000 ₫", page)
+            self.assertNotIn('name="year"', page)
+            self.assertNotIn("Cả năm", page)
+            self.assertNotIn("Bảng số liệu", page)
+            self.assertNotIn("<table", page)
+            self.assertEqual(page.count("<canvas"), 2)
 
     def test_membership_expiry(self):
         from datetime import date
@@ -303,15 +311,19 @@ class LoginTest(AppTestCase):
                 db.session.add(Payment(amount=500000, paid_on=day))
                 db.session.add(Member(code=str(i), name="An", phone=str(i), months=1, registered=day))
             db.session.commit()
-            result = dao.monthly_report(2024, 2)
-            self.assertEqual(result["revenue"], [0]*28 + [500000])
-            self.assertEqual(result["registrations"], [0]*28 + [1])
-            self.assertEqual(sum(dao.monthly_report(2024)["revenue"]), 1000000)
+            result = dao.monthly_report(2024)
+            self.assertEqual(result["revenue"][1:3], [500000, 500000])
+            self.assertEqual(result["registrations"][1:3], [1, 1])
+        from unittest.mock import patch
         self.login("admin@example.org")
-        page = self.client.get("/admin?section=stats&year=2024&month=2")
-        self.assertIn("tháng 02/2024", page.text)
-        self.assertIn("29/02", page.text)
-        self.assertEqual(self.client.get("/admin?month=13").status_code, 400)
+        with patch("GymApp.dao.today_vn", return_value=date(2024, 3, 2)):
+            page = self.client.get("/admin?section=stats&year=2023&month=2").text
+            self.assertIn("Doanh thu tháng 02/2024", page)
+            self.assertIn("500.000 ₫", page)
+            self.assertIn("Hội viên đăng ký tháng 02/2024", page)
+            self.assertIn("0 ₫", self.client.get("/admin?month=1").text)
+        for invalid in ["0", "13", "abc"]:
+            self.assertEqual(self.client.get("/admin?month=" + invalid).status_code, 400)
 
     def test_demo_revenue(self):
         from datetime import date

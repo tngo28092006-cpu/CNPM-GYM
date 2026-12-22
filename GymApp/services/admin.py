@@ -10,7 +10,7 @@ from GymApp.models import Exercise, Member, Plan, TrainingRule, WorkoutExercise
 
 # QTV
 SECTIONS = {
-    "stats": ("Thống kê", "bar-chart-line", "Hội viên và doanh thu theo tháng hoặc năm."),
+    "stats": ("Thống kê", "bar-chart-line", "Hội viên và doanh thu theo tháng."),
     "plans": ("Gói tập", "credit-card", "Cập nhật giá theo thời hạn gói tập."),
     "moves": ("Bài tập", "activity", "Thêm, sửa hoặc xóa bài tập trong danh mục."),
     "rules": ("Quy định", "calendar-week", "Giới hạn số ngày tập mỗi tuần của hội viên."),
@@ -47,15 +47,13 @@ def admin_page():
 
     if section == "stats":
         try:
-            year = int(request.args.get("year", today.year))
-            month = int(request.args.get("month", 0))
+            month = int(request.args.get("month", today.month))
         except ValueError:
             abort(400)
-        if not 1000 <= year <= today.year or not 0 <= month <= 12:
+        if not 1 <= month <= 12:
             abort(400)
-        years = sorted(set(dao.report_years()) | {year}, reverse=True)
-        return render_template("admin/index.html", **context, year=year, years=years, month=month,
-                               report=dao.monthly_report(year, month), money=money)
+        return render_template("admin/index.html", **context, year=today.year, month=month,
+                               report=dao.monthly_report(today.year), money=money)
 
     if section == "rules":
         return render_template("admin/index.html", **context, max_days=TrainingRule.weekly_limit())

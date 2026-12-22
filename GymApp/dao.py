@@ -1,4 +1,3 @@
-from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone, time
 from werkzeug.security import check_password_hash
 from sqlalchemy import event, inspect
@@ -96,35 +95,19 @@ def check_training_days(session, context):
 
 
 # Thống kê
-def report_years():
-    current = today_vn().year
-    years = set(range(current - 4, current + 1))
-    for column in (Member.registered, Payment.paid_on):
-        for year, in db.session.query(db.extract("year", column)).distinct():
-            if year <= current:
-                years.add(int(year))
-    return sorted(years, reverse=True)
-
-
-def monthly_report(year, month=0):
+def monthly_report(year):
     today = today_vn()
-    if month:
-        size = monthrange(year, month)[1]
-        first, last = date(year, month, 1), date(year, month, size)
-        labels = [f"{day:02}/{month:02}" for day in range(1, size + 1)]
-    else:
-        size = 12
-        first, last = date(year, 1, 1), date(year, 12, 31)
-        labels = [f"T{n}" for n in range(1, 13)]
-    last = min(last, today)
-    registrations = [0] * size
-    revenue = [0] * size
+    first = date(year, 1, 1)
+    last = min(date(year, 12, 31), today)
+    labels = [f"T{n}" for n in range(1, 13)]
+    registrations = [0] * 12
+    revenue = [0] * 12
     active = 0
     ends = dict(db.session.query(Invoice.member_code, db.func.max(Invoice.valid_until))
                 .group_by(Invoice.member_code).all())
     for code, start, months in db.session.query(Member.code, Member.registered, Member.months):
         if first <= start <= last:
-            registrations[(start.day if month else start.month) - 1] += 1
+            registrations[start.month - 1] += 1
         if start <= today < (ends.get(code) or expiry(start, months)):
             active += 1
 
@@ -133,7 +116,7 @@ def monthly_report(year, month=0):
         Invoice, Invoice.payment_id == Payment.id
     ).filter(Payment.paid_on.between(first, last))
     for day, amount, confirmed_by in payments:
-        revenue[(day.day if month else day.month) - 1] += amount
+        revenue[day.month - 1] += amount
         if confirmed_by == Invoice.DEMO:
             demo_total += amount
 

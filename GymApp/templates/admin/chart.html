@@ -1,21 +1,12 @@
 {# Thống kê #}
-{% set period = "tháng %02d/%d"|format(month, year) if month else "năm " ~ year %}
+{% set period = "tháng %02d/%d"|format(month, year) %}
 <form class="d-flex align-items-end flex-wrap gap-2 mb-4" method="get">
     <input type="hidden" name="section" value="stats">
     <div>
         <label for="month" class="form-label">Tháng</label>
         <select id="month" class="form-select" name="month">
-            <option value="0">Cả năm</option>
             {% for n in range(1, 13) %}
                 <option value="{{ n }}" {% if n == month %}selected{% endif %}>Tháng {{ n }}</option>
-            {% endfor %}
-        </select>
-    </div>
-    <div>
-        <label for="year" class="form-label">Năm</label>
-        <select id="year" class="form-select" name="year">
-            {% for y in years %}
-                <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>
             {% endfor %}
         </select>
     </div>
@@ -24,8 +15,8 @@
 <div class="row g-3 mb-3">
     {% for title, value in [
         ("Hội viên còn hạn hôm nay", report.active),
-        ("Hội viên đăng ký " ~ period, report.registrations|sum),
-        ("Doanh thu " ~ period, money(report.revenue|sum))
+        ("Hội viên đăng ký " ~ period, report.registrations[month - 1]),
+        ("Doanh thu " ~ period, money(report.revenue[month - 1]))
     ] %}
         <div class="col-md-4">
             <div class="card p-3 h-100">
@@ -39,37 +30,23 @@
     {% for id, title in [("members", "Hội viên đăng ký"), ("revenue", "Doanh thu (VNĐ)")] %}
         <div class="col-xl-6">
             <div class="card p-3">
-                <h2 class="fs-6 fw-bold">{{ title }} theo {{ "ngày" if month else "tháng" }}</h2>
+                <h2 class="fs-6 fw-bold">{{ title }} theo tháng</h2>
                 <div style="height: 260px">
-                    <canvas id="{{ id }}" role="img" aria-label="{{ title }} {{ period }}"></canvas>
+                    <canvas id="{{ id }}" role="img" aria-label="{{ title }} theo tháng năm {{ year }}"></canvas>
                 </div>
             </div>
         </div>
     {% endfor %}
 </div>
-<details class="card mt-3 p-3">
-    <summary class="fw-bold">Bảng số liệu {{ period }}</summary>
-    <table class="table text-end mt-2">
-        <thead><tr><th>{{ "Ngày" if month else "Tháng" }}</th><th>Hội viên đăng ký</th><th>Doanh thu</th></tr></thead>
-        <tbody>
-            {% for i in range(report.labels|length) %}
-                <tr>
-                    <td>{{ report.labels[i] if month else i + 1 }}</td>
-                    <td>{{ report.registrations[i] }}</td>
-                    <td>{{ money(report.revenue[i]) }}</td>
-                </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</details>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js"></script>
 <script>
     function drawChart(id, label, data, color) {
+        const colors = data.map((_, i) => i === {{ month - 1 }} ? color : color + "80");
         new Chart(document.getElementById(id), {
             type: "bar",
             data: {
                 labels: {{ report.labels|tojson }},
-                datasets: [{ label, data, backgroundColor: color, borderRadius: 5 }]
+                datasets: [{ label, data, backgroundColor: colors, borderRadius: 5 }]
             },
             options: {
                 locale: "vi-VN",
@@ -83,7 +60,6 @@
         drawChart("members", "Hội viên", {{ report.registrations|tojson }}, "#2563eb");
         drawChart("revenue", "Doanh thu (VNĐ)", {{ report.revenue|tojson }}, "#0d9488");
     } else {
-        document.getElementById("charts").classList.add("d-none");
-        document.querySelector("#content details").open = true;
+        document.getElementById("charts").textContent = "Không tải được biểu đồ. Vui lòng tải lại trang.";
     }
 </script>
