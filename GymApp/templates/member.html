@@ -38,7 +38,7 @@
             {% elif not pending %}
                 <div class="my-auto">
                     <strong class="fs-5">Chưa có gói tập</strong>
-                    <p class="text-secondary mb-0 mt-2">Bạn có thể đăng ký gói tập tại quầy lễ tân bằng mã hội viên trên thẻ.</p>
+                    <p class="text-secondary mb-0 mt-2">Chọn gói bên dưới hoặc đăng ký trực tiếp tại quầy lễ tân.</p>
                 </div>
             {% endif %}
             {% if pending %}
@@ -50,6 +50,14 @@
                     </div>
                 </div>
                 <p class="mt-3 mb-0 text-secondary">Gói tập được kích hoạt sau khi lễ tân xác nhận đã nhận tiền.</p>
+            {% elif plans %}
+                <form method="post" action="{{ url_for('register_plan') }}" class="border-top mt-3 pt-3">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <label class="fw-semibold mb-2" for="plan">{{ 'Gia hạn gói tập' if active else 'Đăng ký gói tập' }}</label>
+                    {% include "layout/plan_select.html" %}
+                    <small class="d-block mt-2">Thanh toán tại quầy lễ tân.{% if active %} Gói mới sẽ nối tiếp gói hiện tại.{% endif %}</small>
+                    <button class="btn btn-primary mt-3">Đăng ký gói tập</button>
+                </form>
             {% endif %}
         </section>
     </div>

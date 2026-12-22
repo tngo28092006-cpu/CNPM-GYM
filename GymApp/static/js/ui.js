@@ -8,10 +8,9 @@ for (const button of document.querySelectorAll("[data-tip]")) {
   };
 }
 
-// Đăng nhập
-const eye = $("#eye");
-if (eye) {
-  const password = $("#password");
+// Đăng nhập và đăng ký
+for (const eye of document.querySelectorAll("[data-password]")) {
+  const password = document.getElementById(eye.dataset.password);
   eye.onclick = () => {
     const show = password.type === "password";
     password.type = show ? "text" : "password";

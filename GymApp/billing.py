@@ -17,10 +17,12 @@ def register_member(form):
 
     if not 1 <= len(name) <= 80 or not re.fullmatch(r"[0-9]{9,15}", phone):
         raise ValueError("Kiểm tra họ tên và số điện thoại (9–15 chữ số).")
-    if len(email) > 128 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+    if len(email) > 128 or not re.fullmatch(r"[\w.+%-]+@[\w.-]+\.[a-z]{2,}", email):
         raise ValueError("Email không hợp lệ.")
-    if not 8 <= len(password) <= 128 or password != form.get("confirm"):
-        raise ValueError("Mật khẩu cần 8–128 ký tự và xác nhận trùng khớp.")
+    if not password.strip() or not 8 <= len(password) <= 128:
+        raise ValueError("Mật khẩu cần 8–128 ký tự và không được chỉ chứa khoảng trắng.")
+    if password != form.get("confirm"):
+        raise ValueError("Mật khẩu xác nhận không khớp.")
     if gender not in ("Nam", "Nữ", "Khác") or not year or not 1900 <= year <= dao.today_vn().year:
         raise ValueError("Kiểm tra giới tính và năm sinh.")
     duplicate = User.query.filter((User.email == email) | (User.phone == phone)).first()

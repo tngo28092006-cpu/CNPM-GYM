@@ -8,6 +8,9 @@
             <div class="logo text-center fw-bold fst-italic">NPT<span>GYM</span></div>
             <h1 class="text-center fw-bold">Chào mừng trở lại!</h1>
             <p class="text-center text-body-secondary">Đăng nhập để tiếp tục sử dụng NPTGym.</p>
+            {% for category, message in get_flashed_messages(with_categories=true) %}
+                <p class="alert alert-{{ category }}" role="status">{{ message }}</p>
+            {% endfor %}
             {% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
             <label class="form-label fw-semibold" for="username">Email hoặc số điện thoại</label>
             <div class="input-group field mb-3">
@@ -33,7 +36,7 @@
                        autocomplete="current-password"
                        required><button type="button"
                                         class="btn border"
-                                        id="eye"
+                                        id="eye" data-password="password"
                                         tabindex="-1"
                                         aria-label="Hiện mật khẩu">
                     <i class="bi bi-eye" aria-hidden="true"></i>
@@ -54,18 +57,9 @@
             </div>
             <div class="signup text-center mt-2">
                 Chưa có tài khoản?
-                <button class="btn btn-link fw-semibold p-0"
-                        type="button"
-                        data-tip="Đăng ký trực tuyến chưa mở. Vui lòng đăng ký tại quầy lễ tân.">Đăng ký ngay</button>
+                <a class="btn btn-link fw-semibold p-0" href="{{ url_for('register_view') }}">Đăng ký ngay</a>
             </div>
         </form>
     </main>
-    <footer class="d-flex flex-column flex-md-row-reverse align-items-center justify-content-between gap-2 border-top py-3 px-4 text-body-secondary">
-        <div class="d-flex gap-3 fw-bold">
-            <span>Điều khoản</span>
-            <span>Bảo mật</span>
-            <span>Liên hệ hỗ trợ</span>
-        </div>
-        <span>© 2026 NPTGym</span>
-    </footer>
+    {% include "layout/footer.html" %}
 {% endblock %}

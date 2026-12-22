@@ -7,6 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from GymApp import billing, create_app, dao, db, login, training
+from GymApp.mail import send_registration
 from GymApp import admin as admin_panel
 from GymApp.models import (Exercise, Invoice, Member, MemberInfo, MemberTrainer, Payment, Plan,
                            TrainingRule, User, UserRole)
@@ -92,6 +93,38 @@ def login_view():
     return render_template("login.html", error=error)
 
 
+# Đăng ký hội viên trực tuyến
+@app.route("/register", methods=["GET", "POST"])
+def register_view():
+    if current_user.is_authenticated:
+        return redirect(url_for(HOME[current_user.role]))
+
+    error = None
+    if request.method == "POST":
+        plan_code = request.form.get("plan", "").strip()
+        try:
+            member = billing.register_member(request.form)
+            if plan_code:
+                billing.create_invoice(member, plan_code)
+            db.session.commit()
+        except ValueError as exc:
+            db.session.rollback()
+            error = str(exc)
+        except IntegrityError:
+            db.session.rollback()
+            error = "Email hoặc số điện thoại đã được sử dụng."
+        else:
+            message = f"Đăng ký thành công. Mã hội viên của bạn là {member.code}."
+            if plan_code:
+                message += " Vui lòng thanh toán tại quầy lễ tân để kích hoạt gói tập."
+            flash(message, "success")
+            send_registration(request.form["email"].strip().lower(), message)
+            return redirect(url_for("login_view"))
+
+    return render_template("register.html", error=error, today=dao.today_vn(),
+                           plans=Plan.query.order_by(Plan.months).all()), 400 if error else 200
+
+
 # QTV
 @app.get("/admin")
 @login_required
@@ -164,7 +197,8 @@ def logout():
 
 @app.after_request
 def private_pages(response):
-    if request.endpoint in ("reception", "cashier", "receipt", "member_home", "trainer_home"):
+    if request.endpoint in ("login_view", "register_view", "reception", "cashier", "receipt",
+                            "member_home", "trainer_home"):
         response.cache_control.no_store = True
     return response
 
@@ -270,9 +304,31 @@ def member_home():
     pending = Invoice.query.filter_by(pending_code=member.code).first()
     return render_template("member.html", role="Hội viên", member=member, info=info, end=end,
                            active=member.registered <= dao.today_vn() < end, pending=pending,
+                           plans=Plan.query.order_by(Plan.months).all() if not pending else [],
                            trainers=training.trainers(), assignment=db.session.get(MemberTrainer, member.code),
                            workouts=training.schedule(current_user, member.code),
                            password_error=password_error), 400 if password_error else 200
+
+
+# Đăng ký gói tập, thanh toán tại quầy
+@app.post("/member/plan")
+@login_required
+def register_plan():
+    if current_user.role != UserRole.MEMBER:
+        abort(403)
+    info = MemberInfo.query.filter_by(user_id=current_user.id).first_or_404()
+    member = db.session.get(Member, info.code)
+    try:
+        billing.create_invoice(member, request.form.get("plan", ""))
+        db.session.commit()
+        flash("Đã đăng ký gói tập. Vui lòng thanh toán tại quầy lễ tân.", "success")
+    except ValueError as error:
+        db.session.rollback()
+        flash(str(error), "danger")
+    except IntegrityError:
+        db.session.rollback()
+        flash("Hội viên đã có phiếu chờ thanh toán.", "danger")
+    return redirect(url_for("member_home"))
 
 
 @app.post("/member/trainer")

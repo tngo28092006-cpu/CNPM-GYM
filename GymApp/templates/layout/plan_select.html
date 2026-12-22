@@ -1,0 +1,8 @@
+<select class="form-select" id="plan" name="plan" {% if not optional_plan %}required{% endif %}>
+    <option value="">{{ 'Chọn gói sau' if optional_plan else 'Chọn gói tập' }}</option>
+    {% for plan in plans %}
+        <option value="{{ plan.code }}" {% if request.form.get('plan') == plan.code %}selected{% endif %}>
+            {{ plan.months }} tháng · {{ plan.price|money }} · {{ plan.name }}
+        </option>
+    {% endfor %}
+</select>

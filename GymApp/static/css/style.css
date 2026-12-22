@@ -70,6 +70,19 @@ body:has(.login) {
   max-width: 520px;
   padding: 32px;
 }
+.signin.registration {
+  max-width: 720px;
+}
+.registration .logo {
+  margin-bottom: 16px;
+}
+.registration label {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.registration .form-select, #plan {
+  text-overflow: ellipsis;
+}
 .logo {
   font-size: 44px;
   line-height: 1;
