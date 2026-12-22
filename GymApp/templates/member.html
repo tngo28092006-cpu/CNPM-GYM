@@ -76,20 +76,6 @@
         </section>
     </div>
     <div class="col-12">{% include "layout/workouts.html" %}</div>
-    <div class="col-12">
-        <section class="card p-4">
-            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
-                <h2 class="panel-title mb-0"><i class="bi bi-person"></i>Thông tin cá nhân</h2>
-                {{ password_button() }}
-            </div>
-            <dl class="row g-3 mb-0">
-                <div class="col-md-5"><dt>Email</dt><dd class="text-break">{{ current_user.email }}</dd></div>
-                <div class="col-md-3"><dt>Số điện thoại</dt><dd>{{ current_user.phone }}</dd></div>
-                <div class="col-6 col-md-2"><dt>Giới tính</dt><dd>{{ info.gender or '—' }}</dd></div>
-                <div class="col-6 col-md-2"><dt>Năm sinh</dt><dd>{{ info.birth_year or '—' }}</dd></div>
-            </dl>
-        </section>
-    </div>
 </div>
 
 {# Đổi mật khẩu hội viên #}
