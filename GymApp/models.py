@@ -41,6 +41,11 @@ class Member(db.Model):
     phone = db.Column(db.String(15), unique=True, nullable=False)
     months = db.Column(db.Integer, nullable=False)
     registered = db.Column(db.Date, nullable=False)
+    gender = db.Column(db.String(20))
+    birth_year = db.Column(db.Integer)
+    user_id = db.Column(db.ForeignKey("gym_users.id"), unique=True)
+    trainer_id = db.Column(db.ForeignKey("gym_users.id"), index=True)
+    user = db.relationship(User, foreign_keys=[user_id])
     sessions = db.relationship("Workout", cascade="all, delete-orphan")
 
 
@@ -72,16 +77,6 @@ class Employee(db.Model):
     code = db.Column(db.String(32), primary_key=True)
     name = db.Column(db.String(80), nullable=False)
     user_id = db.Column(db.ForeignKey("gym_users.id"), nullable=False, unique=True)
-    user = db.relationship(User, lazy="joined")
-
-
-# Hồ sơ hội viên
-class MemberInfo(db.Model):
-    __tablename__ = "gym_member_info"
-    code = db.Column(db.ForeignKey("gym_members.code"), primary_key=True)
-    gender = db.Column(db.String(20))
-    birth_year = db.Column(db.Integer)
-    user_id = db.Column(db.ForeignKey("gym_users.id"), unique=True)
     user = db.relationship(User, lazy="joined")
 
 
@@ -139,13 +134,6 @@ class Invoice(db.Model):
     valid_until = db.Column(db.Date)
     # Chỉ một phiếu chờ cho mỗi hội viên, đặt NULL khi đã thu tiền.
     pending_code = db.Column(db.String(32), unique=True)
-
-
-# HLV cá nhân của hội viên
-class MemberTrainer(db.Model):
-    __tablename__ = "gym_member_trainers"
-    member_code = db.Column(db.ForeignKey("gym_members.code"), primary_key=True)
-    trainer_id = db.Column(db.ForeignKey("gym_users.id"), nullable=False, index=True)
 
 
 # Lưu HLV của từng buổi để lịch cũ không đổi khi hội viên chọn HLV khác

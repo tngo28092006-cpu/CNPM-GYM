@@ -9,7 +9,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from GymApp import create_app, dao, db, login
 from GymApp.services import admin as admin_panel, billing, training
 from GymApp.services.mail import send_registration
-from GymApp.models import (Exercise, Invoice, Member, MemberInfo, MemberTrainer, Payment, Plan,
+from GymApp.models import (Exercise, Invoice, Member, Payment, Plan,
                            TrainingRule, User, UserRole)
 
 app = create_app()
@@ -90,7 +90,7 @@ def login_view():
     error = None
     if request.method == "POST":
         user = dao.auth_user(request.form.get("username", ""), request.form.get("password", ""))
-        if user and user.role == UserRole.MEMBER and not MemberInfo.query.filter_by(user_id=user.id).first():
+        if user and user.role == UserRole.MEMBER and not Member.query.filter_by(user_id=user.id).first():
             user = None
         if user and user.role in HOME:
             session.clear()
@@ -287,8 +287,7 @@ def receipt(payment_id):
 def member_home():
     if current_user.role != UserRole.MEMBER:
         abort(403)
-    info = MemberInfo.query.filter_by(user_id=current_user.id).first_or_404()
-    member = db.session.get(Member, info.code)
+    member = Member.query.filter_by(user_id=current_user.id).first_or_404()
     password_error = None
     if request.method == "POST":
         current = request.form.get("current", "")
@@ -309,10 +308,10 @@ def member_home():
 
     end = dao.membership_end(member)
     pending = Invoice.query.filter_by(pending_code=member.code).first()
-    return render_template("training/member.html", role="Hội viên", member=member, info=info, end=end,
+    return render_template("training/member.html", role="Hội viên", member=member, end=end,
                            active=member.registered <= dao.today_vn() < end, pending=pending,
                            plans=Plan.query.order_by(Plan.months).all() if not pending else [],
-                           trainers=training.trainers(), assignment=db.session.get(MemberTrainer, member.code),
+                           trainers=training.trainers(),
                            workouts=training.schedule(current_user, member.code),
                            password_error=password_error), 400 if password_error else 200
 
@@ -323,8 +322,7 @@ def member_home():
 def register_plan():
     if current_user.role != UserRole.MEMBER:
         abort(403)
-    info = MemberInfo.query.filter_by(user_id=current_user.id).first_or_404()
-    member = db.session.get(Member, info.code)
+    member = Member.query.filter_by(user_id=current_user.id).first_or_404()
     try:
         billing.create_invoice(member, request.form.get("plan", ""))
         db.session.commit()
@@ -343,9 +341,9 @@ def register_plan():
 def select_trainer():
     if current_user.role != UserRole.MEMBER:
         abort(403)
-    info = MemberInfo.query.filter_by(user_id=current_user.id).first_or_404()
+    member = Member.query.filter_by(user_id=current_user.id).first_or_404()
     try:
-        training.select_trainer(info.code, request.form.get("trainer_id", type=int))
+        training.select_trainer(member, request.form.get("trainer_id", type=int))
         db.session.commit()
         flash("Đã lưu huấn luyện viên cá nhân.", "success")
     except ValueError as error:
@@ -376,7 +374,7 @@ def trainer_home():
             db.session.rollback()
             flash("Dữ liệu đã thay đổi. Vui lòng kiểm tra lại lịch tập.", "danger")
 
-    members = (Member.query.join(MemberTrainer).filter(MemberTrainer.trainer_id == current_user.id)
+    members = (Member.query.filter_by(trainer_id=current_user.id)
                .order_by(Member.name).all())
     exercises = Exercise.query.filter_by(status="Đang sử dụng").order_by(Exercise.code).all()
     return render_template("training/trainer.html", role="Huấn luyện viên", members=members,

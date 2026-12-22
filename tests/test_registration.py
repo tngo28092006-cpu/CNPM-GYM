@@ -7,7 +7,7 @@ from tests.test_auth import AppTestCase
 from index import app
 from GymApp import dao, db
 from GymApp.services import admin
-from GymApp.models import Invoice, Member, MemberInfo, Payment, User, UserRole
+from GymApp.models import Invoice, Member, Payment, User, UserRole
 
 
 class RegistrationTest(AppTestCase):
@@ -30,7 +30,8 @@ class RegistrationTest(AppTestCase):
         response = self.register(role="admin")
         self.assertIn("Đăng ký thành công", response.text)
         with app.app_context():
-            info = MemberInfo.query.one()
+            info = Member.query.one()
+            self.assertEqual((info.gender, info.birth_year, info.trainer_id), ("Nữ", 2000, None))
             self.assertIn(info.code, response.text)
             self.assertEqual(info.user.role, UserRole.MEMBER)
             self.assertEqual(info.user.email, "an@example.org")

@@ -207,7 +207,7 @@ class LoginTest(AppTestCase):
     def test_counter(self):
         from GymApp import dao
         from GymApp.services.admin import init_catalog
-        from GymApp.models import Invoice, Payment, Plan, Member, MemberInfo
+        from GymApp.models import Invoice, Payment, Plan, Member
 
         with app.app_context():
             init_catalog()
@@ -225,7 +225,7 @@ class LoginTest(AppTestCase):
         self.assertEqual(self.client.post("/reception", data=data).status_code, 302)
         self.assertIn("đã được sử dụng", self.client.post("/reception", data=data).text)
         with app.app_context():
-            info = MemberInfo.query.one()
+            info = Member.query.one()
             self.assertEqual(info.user.role, UserRole.MEMBER)
             invoice = Invoice.query.one()
             code = invoice.member_code
@@ -362,13 +362,11 @@ class LoginTest(AppTestCase):
 
     def test_member_password(self):
         from datetime import date
-        from GymApp.models import Member, MemberInfo
+        from GymApp.models import Member
         with app.app_context():
             user = User.query.filter_by(role=UserRole.MEMBER).one()
             db.session.add(Member(code="HV_900", name="Mai", registered=date.today(),
-                                  months=0, phone=user.phone))
-            db.session.flush()
-            db.session.add(MemberInfo(code="HV_900", user=user))
+                                  months=0, phone=user.phone, user=user))
             db.session.commit()
 
         self.login("member@example.org")

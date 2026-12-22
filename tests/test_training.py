@@ -5,7 +5,7 @@ from tests.test_auth import AppTestCase
 from index import app
 from GymApp import db
 from GymApp.services import admin
-from GymApp.models import (Member, MemberInfo, MemberTrainer, Payment, TrainingRule, User,
+from GymApp.models import (Member, Payment, TrainingRule, User,
                            UserRole, Workout, WorkoutDetail, WorkoutExercise)
 
 
@@ -27,12 +27,12 @@ class TrainingTest(AppTestCase):
                 db.session.add(Member(code=code, name="Học viên " + code, phone="0900111" + str(ord(code)),
                                       registered=date(2026, 12, 1), months=1))
             db.session.flush()
-            db.session.add(MemberInfo(code="A", user=account))
+            db.session.get(Member, "A").user = account
             self.trainer = trainer.id
             self.other = other.id
             self.member = account.id
-            db.session.add(MemberTrainer(member_code="B", trainer_id=self.trainer))
-            db.session.add(MemberTrainer(member_code="C", trainer_id=self.other))
+            db.session.get(Member, "B").trainer_id = self.trainer
+            db.session.get(Member, "C").trainer_id = self.other
             db.session.commit()
         self.login("member@example.org")
         self.choose(self.trainer)
@@ -73,7 +73,7 @@ class TrainingTest(AppTestCase):
         for invalid in (self.member, 0, 10**30):
             self.assertIn("hợp lệ", self.choose(invalid).text)
         with app.app_context():
-            self.assertEqual(db.session.get(MemberTrainer, "A").trainer_id, self.trainer)
+            self.assertEqual(db.session.get(Member, "A").trainer_id, self.trainer)
             self.assertEqual(Payment.query.count(), 0)
 
     def test_old_schedule(self):

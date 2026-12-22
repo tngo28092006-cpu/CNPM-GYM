@@ -6,6 +6,7 @@ import secrets
 import click
 import pymysql
 from dotenv import dotenv_values, set_key
+from sqlalchemy import create_engine, inspect
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import generate_password_hash
@@ -13,7 +14,7 @@ from werkzeug.security import generate_password_hash
 from GymApp import db, ROOT
 from GymApp.services import admin
 from GymApp.dao import expiry, today_vn
-from GymApp.models import Invoice, Member, MemberInfo, Payment, Plan, User, UserRole
+from GymApp.models import Invoice, Member, Payment, Plan, User, UserRole
 
 ENV = ROOT / ".env"
 DATA = ROOT / "GymApp" / "data"
@@ -90,23 +91,21 @@ def create_demo_members():
         code = item["code"]
         email = item["email"]
         phone = item["phone"]
-        info = db.session.get(MemberInfo, code)
-        if (info and info.user and info.user.role == UserRole.MEMBER
-                and info.user.email == email and info.user.phone == phone):
+        member = db.session.get(Member, code)
+        if (member and member.user and member.user.role == UserRole.MEMBER
+                and member.user.email == email and member.user.phone == phone):
             continue
 
         existing = User.query.filter((User.email == email) | (User.phone == phone)).first()
-        if existing or db.session.get(Member, code) or Member.query.filter_by(phone=phone).first():
+        if existing or member or Member.query.filter_by(phone=phone).first():
             raise click.ClickException(f"{code} bị trùng mã, email hoặc số điện thoại. Không ghi đè dữ liệu.")
 
         user = User(email=email, phone=phone, role=UserRole.MEMBER,
                     password_hash=generate_password_hash("123456"))
         member = Member(code=code, name=item["name"], phone=phone,
-                        registered=today_vn(), months=0)
-        db.session.add_all([user, member])
-        db.session.flush()
-        db.session.add(MemberInfo(code=code, user=user, gender=item["gender"],
-                                  birth_year=item["birth_year"]))
+                        registered=today_vn(), months=0, user=user, gender=item["gender"],
+                        birth_year=item["birth_year"])
+        db.session.add(member)
         created += 1
 
     db.session.commit()
@@ -136,9 +135,8 @@ def create_demo_revenue():
         if code not in history:
             continue
         member = Member.query.filter_by(code=code).with_for_update().first()
-        info = db.session.get(MemberInfo, code)
-        if (not member or not info or not info.user or info.user.role != UserRole.MEMBER
-                or info.user.email != item["email"] or info.user.phone != item["phone"]
+        if (not member or not member.user or member.user.role != UserRole.MEMBER
+                or member.user.email != item["email"] or member.user.phone != item["phone"]
                 or member.phone != item["phone"] or member.name != item["name"]):
             click.echo(f"Bỏ qua {code} vì chưa có hồ sơ mẫu khớp.")
             continue
@@ -176,10 +174,11 @@ def create_demo_revenue():
 
 
 @click.command()
+@click.option("--merge-members", is_flag=True, help="Gộp hồ sơ và HLV vào bảng hội viên.")
 @click.option("--demo-revenue", is_flag=True, help="Thêm lịch sử thanh toán cho 10 hội viên mẫu.")
 @click.option("--demo-members", is_flag=True, help="Thêm hội viên mẫu cho bản demo cục bộ.")
 @click.option("--port", type=click.IntRange(1, 65535), default=3306)
-def setup(port, demo_members, demo_revenue):
+def setup(port, demo_members, demo_revenue, merge_members):
     try:
         os.environ["DATABASE_URL"] = configure_mysql(port)
         from index import app
@@ -187,7 +186,21 @@ def setup(port, demo_members, demo_revenue):
         with app.app_context():
             if db.engine.dialect.name != "mysql":
                 raise click.ClickException("Ứng dụng chưa kết nối MySQL.")
+            legacy = {"gym_member_info", "gym_member_trainers"} & set(inspect(db.engine).get_table_names())
+            if legacy and not merge_members:
+                raise click.ClickException("Dừng Flask và chạy python setup_mysql.py --merge-members trước.")
+            if legacy:
+                from GymApp.services.merge_members import merge_members as migrate
+                password = click.prompt("Mật khẩu root MySQL", hide_input=True, show_default=False, default="")
+                engine = create_engine(db.engine.url.set(username="root", password=password))
+                try:
+                    migrate(engine)
+                finally:
+                    engine.dispose()
             db.create_all()
+            if merge_members:
+                click.echo("Bảng gym_members đã sẵn sàng.")
+                return
             admin.init_catalog()
             if not demo_revenue or demo_members:
                 create_users()

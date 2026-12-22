@@ -1,7 +1,7 @@
 from datetime import date, time
 
 from GymApp import dao, db
-from GymApp.models import (Employee, Exercise, Member, MemberTrainer, User, UserRole,
+from GymApp.models import (Employee, Exercise, Member, User, UserRole,
                            Workout, WorkoutDetail, WorkoutExercise)
 
 
@@ -12,12 +12,12 @@ def trainers():
             .filter(User.role == UserRole.TRAINER).order_by(User.id).all())
 
 
-def select_trainer(code, trainer_id):
+def select_trainer(member, trainer_id):
     if not trainer_id or not 1 <= trainer_id <= 2147483647:
         raise ValueError("Vui lòng chọn huấn luyện viên hợp lệ.")
     if not User.query.filter_by(id=trainer_id, role=UserRole.TRAINER).first():
         raise ValueError("Vui lòng chọn huấn luyện viên hợp lệ.")
-    db.session.merge(MemberTrainer(member_code=code, trainer_id=trainer_id))
+    member.trainer_id = trainer_id
 
 
 # Bài tập, số hiệp và số lần mỗi hiệp
@@ -42,8 +42,7 @@ def workout_items(form):
 # Lập lịch tập
 def create_workout(trainer, form):
     code = form.get("member_code", "").strip()
-    member = (Member.query.join(MemberTrainer)
-              .filter(Member.code == code, MemberTrainer.trainer_id == trainer.id)
+    member = (Member.query.filter_by(code=code, trainer_id=trainer.id)
               .with_for_update().first())
     if not member:
         raise ValueError("Chỉ được lập lịch cho hội viên đã chọn bạn.")

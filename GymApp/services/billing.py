@@ -3,7 +3,7 @@ import re
 from werkzeug.security import generate_password_hash
 
 from GymApp import dao, db
-from GymApp.models import Invoice, Member, MemberInfo, Payment, Plan, User, UserRole
+from GymApp.models import Invoice, Member, Payment, Plan, User, UserRole
 
 
 # Đăng ký hội viên
@@ -39,10 +39,9 @@ def register_member(form):
     while f"HV_{number:03}" in codes:
         number += 1
     member = Member(code=f"HV_{number:03}", name=name, phone=phone,
-                    months=0, registered=dao.today_vn())
+                    months=0, registered=dao.today_vn(), gender=gender, birth_year=year, user=user)
     db.session.add(member)
     db.session.flush()
-    db.session.add(MemberInfo(code=member.code, gender=gender, birth_year=year, user=user))
     return member
 
 
