@@ -10,8 +10,8 @@ from GymApp.models import User, UserRole
 from sqlalchemy.exc import StatementError
 
 
-# Đăng nhập
-class LoginTest(unittest.TestCase):
+# Dữ liệu và thao tác dùng chung
+class AppTestCase(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
         with app.app_context():
@@ -34,6 +34,9 @@ class LoginTest(unittest.TestCase):
         return self.client.post("/", data=dict(username=name, password=password,
                                                csrf_token=self.token("/"), remember="on"))
 
+
+# Đăng nhập
+class LoginTest(AppTestCase):
     def test_access(self):
         self.assertEqual(self.client.get("/admin").status_code, 302)
         self.assertEqual(self.client.post("/login").status_code, 400)

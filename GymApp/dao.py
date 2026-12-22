@@ -18,8 +18,13 @@ def auth_user(username, password):
     if user and check_password_hash(user.password_hash, password):
         return user
 
+
+def now_vn():
+    return datetime.now(timezone(timedelta(hours=7)))
+
+
 def today_vn():
-    return datetime.now(timezone(timedelta(hours=7))).date()
+    return now_vn().date()
 
 
 def expiry(start, months):
@@ -85,8 +90,8 @@ def check_training_days(session, context):
             Workout.member_code == workout.member_code,
             Workout.day >= monday, Workout.day < next_monday,
             Workout.status != "Đã hủy"
-        ).distinct().count()
-        if days > limit:
+        ).with_for_update().all()
+        if len({row.day for row in days}) > limit:
             raise ValueError(f"Mỗi hội viên được tập tối đa {limit} ngày/tuần.")
 
 

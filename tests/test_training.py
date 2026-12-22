@@ -1,0 +1,122 @@
+from datetime import date, datetime, timedelta, timezone
+from unittest.mock import patch
+
+from tests.test_auth import AppTestCase
+from index import app
+from GymApp import db, admin
+from GymApp.models import (Member, MemberInfo, MemberTrainer, Payment, TrainingRule, User,
+                           UserRole, Workout, WorkoutDetail, WorkoutExercise)
+
+
+class TrainingTest(AppTestCase):
+    def setUp(self):
+        super().setUp()
+        now = datetime(2026, 12, 21, 9, tzinfo=timezone(timedelta(hours=7)))
+        clock = patch("GymApp.dao.now_vn", return_value=now)
+        clock.start()
+        self.addCleanup(clock.stop)
+        with app.app_context():
+            admin.init_catalog()
+            trainer = User.query.filter_by(role=UserRole.TRAINER).one()
+            account = User.query.filter_by(role=UserRole.MEMBER).one()
+            other = User(email="other@example.org", phone="0900888800", role=UserRole.TRAINER,
+                         password_hash=trainer.password_hash)
+            db.session.add(other)
+            for code in ["A", "B", "C"]:
+                db.session.add(Member(code=code, name="Học viên " + code, phone="0900111" + str(ord(code)),
+                                      registered=date(2026, 12, 1), months=1))
+            db.session.flush()
+            db.session.add(MemberInfo(code="A", user=account))
+            self.trainer = trainer.id
+            self.other = other.id
+            self.member = account.id
+            db.session.add(MemberTrainer(member_code="B", trainer_id=self.trainer))
+            db.session.add(MemberTrainer(member_code="C", trainer_id=self.other))
+            db.session.commit()
+        self.login("member@example.org")
+        self.choose(self.trainer)
+        self.switch("trainer")
+
+    def choose(self, trainer_id):
+        return self.client.post("/member/trainer", data=dict(trainer_id=trainer_id,
+                                csrf_token=self.token("/member")), follow_redirects=True)
+
+    def switch(self, name):
+        self.client.post("/logout", data=dict(csrf_token=self.token(self.client.get("/").location)))
+        self.login(name + "@example.org")
+
+    def book(self, **changes):
+        data = dict(member_code="A", day="2026-12-21", starts="10:00", ends="11:00",
+                    exercise_code=["BT_001", "BT_002"], sets=["3", "4"], reps=["12", "8"],
+                    csrf_token=self.token("/trainer"))
+        data.update(changes)
+        return self.client.post("/trainer", data=data)
+
+    def test_schedule(self):
+        page = self.client.get("/trainer").text
+        self.assertIn("Học viên A", page)
+        self.assertNotIn("Học viên C", page)
+        self.assertEqual(self.book(member_code="C").status_code, 400)
+        self.assertEqual(self.book(csrf_token="").status_code, 400)
+        self.assertEqual(self.book().status_code, 302)
+        self.assertIn("Squat", self.client.get("/trainer").text)
+        self.switch("member")
+        page = self.client.get("/member").text
+        self.assertIn("10:00 – 11:00", page)
+        self.assertIn("3 × 12", page)
+        self.assertIn("4 × 8", page)
+        self.assertEqual(self.client.post("/trainer", data=dict(csrf_token=self.token("/member"))).status_code, 403)
+        for invalid in (self.member, 0, 10**30):
+            self.assertIn("hợp lệ", self.choose(invalid).text)
+        with app.app_context():
+            self.assertEqual(db.session.get(MemberTrainer, "A").trainer_id, self.trainer)
+            self.assertEqual(Payment.query.count(), 0)
+
+    def test_conflicts(self):
+        self.assertEqual(self.book().status_code, 302)
+        for start, end in [("10:00", "11:00"), ("09:30", "10:15"), ("10:55", "11:30"),
+                           ("09:45", "11:15"), ("10:10", "10:45")]:
+            self.assertIn("Trùng lịch", self.book(member_code="B", starts=start, ends=end).text)
+        self.assertEqual(self.book(starts="11:00", ends="12:00").status_code, 302)
+        self.assertEqual(self.book(starts="09:30", ends="10:00").status_code, 302)
+        self.switch("member")
+        self.choose(self.other)
+        self.switch("trainer")
+        self.assertEqual(self.book().status_code, 400)
+        self.switch("other")
+        self.assertNotIn("3 × 12", self.client.get("/trainer").text)
+        self.assertIn("Trùng lịch", self.book().text)
+        self.assertEqual(self.book(member_code="C").status_code, 302)
+
+    def test_validation(self):
+        cases = [dict(day="2026-12-20"), dict(starts="08:59"), dict(ends="10:00"),
+                 dict(starts="25:00"), dict(day="2026-02-30"), dict(day="2027-01-01"),
+                 dict(sets=["1"]), dict(reps=["0", "1"]), dict(sets=["-2", "1"]),
+                 dict(exercise_code=["BT_001", "BT_006"]), dict(exercise_code=["BT_001", "invalid"]),
+                 dict(sets=["1", "2.5"]), dict(sets=["1", "9999999999"])]
+        for values in cases:
+            with self.subTest(values=values):
+                self.assertEqual(self.book(**values).status_code, 400)
+        with app.app_context():
+            self.assertEqual(Workout.query.count(), 0)
+            db.session.get(Member, "A").months = 0
+            db.session.commit()
+        self.assertIn("còn hạn", self.book().text)
+
+    def test_limit_and_cancellation(self):
+        with app.app_context():
+            db.session.get(TrainingRule, 1).max_days = 1
+            db.session.commit()
+        self.assertEqual(self.book().status_code, 302)
+        self.assertIn("tối đa 1 ngày", self.book(day="2026-12-22").text)
+        with app.app_context():
+            self.assertEqual(WorkoutDetail.query.count(), 1)
+            self.assertEqual(WorkoutExercise.query.count(), 2)
+            Workout.query.one().status = "Đã hủy"
+            db.session.commit()
+        self.assertEqual(self.book().status_code, 302)
+        self.assertEqual(self.book(day="2026-12-28").status_code, 302)
+        self.switch("admin")
+        result = self.client.post("/admin/manage/moves", data=dict(action="delete", code="BT_001",
+                                  csrf_token=self.token("/admin")))
+        self.assertIn("Ngừng sử dụng", result.json["error"])

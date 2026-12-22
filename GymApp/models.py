@@ -64,6 +64,8 @@ class Workout(db.Model):
     day = db.Column(db.Date, nullable=False, index=True)
     starts = db.Column(db.Time, nullable=False)
     status = db.Column(db.String(32), nullable=False)
+    detail = db.relationship("WorkoutDetail", uselist=False, cascade="all, delete-orphan")
+    items = db.relationship("WorkoutExercise", order_by="WorkoutExercise.id", cascade="all, delete-orphan")
 
 
 # Thu ngân
@@ -148,3 +150,29 @@ class Invoice(db.Model):
     valid_until = db.Column(db.Date)
     # Chỉ một phiếu chờ cho mỗi hội viên, đặt NULL khi đã thu tiền.
     pending_code = db.Column(db.String(32), unique=True)
+
+
+# HLV cá nhân của hội viên
+class MemberTrainer(db.Model):
+    __tablename__ = "gym_member_trainers"
+    member_code = db.Column(db.ForeignKey("gym_members.code"), primary_key=True)
+    trainer_id = db.Column(db.ForeignKey("gym_users.id"), nullable=False, index=True)
+
+
+# Lưu HLV của từng buổi để lịch cũ không đổi khi hội viên chọn HLV khác
+class WorkoutDetail(db.Model):
+    __tablename__ = "gym_workout_details"
+    workout_id = db.Column(db.ForeignKey("gym_workouts.id"), primary_key=True)
+    trainer_id = db.Column(db.ForeignKey("gym_users.id"), nullable=False, index=True)
+    ends = db.Column(db.Time, nullable=False)
+
+
+# Bài tập trong buổi
+class WorkoutExercise(db.Model):
+    __tablename__ = "gym_workout_exercises"
+    id = db.Column(db.Integer, primary_key=True)
+    workout_id = db.Column(db.ForeignKey("gym_workouts.id"), nullable=False, index=True)
+    exercise_code = db.Column(db.ForeignKey("gym_exercises.code"), nullable=False)
+    exercise = db.relationship(Exercise, lazy="joined")
+    sets = db.Column(db.Integer, nullable=False)
+    reps = db.Column(db.Integer, nullable=False)

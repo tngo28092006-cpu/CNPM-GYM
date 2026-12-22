@@ -1,0 +1,36 @@
+<section class="card tables p-3 p-md-4">
+    <h2 class="panel-title"><i class="bi bi-calendar-week"></i>Lịch tập của tôi</h2>
+    {% if workouts %}
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            {% set person = 'Hội viên' if role == 'Huấn luyện viên' else 'Huấn luyện viên' %}
+            <thead>
+                <tr><th>Ngày tập</th><th>Giờ tập</th><th>{{ person }}</th><th>Bài tập · Hiệp × Lần</th><th>Trạng thái</th></tr>
+            </thead>
+            <tbody>
+                {% for w, name in workouts %}
+                <tr>
+                    <td data-label="Ngày tập">{{ w.day.strftime('%d/%m/%Y') }}</td>
+                    <td data-label="Giờ tập">
+                        {{ w.starts.strftime('%H:%M') }}{% if w.detail %} – {{ w.detail.ends.strftime('%H:%M') }}{% endif %}
+                    </td>
+                    <td data-label="{{ person }}">
+                        {{ name ~ ' · ' ~ w.member_code if role == 'Huấn luyện viên' else w.trainer }}
+                    </td>
+                    <td data-label="Hiệp × Lần">
+                        <div>
+                            {% for item in w.items %}
+                                <div>{{ item.exercise.name }} <strong>{{ item.sets }} × {{ item.reps }}</strong></div>
+                            {% else %}—{% endfor %}
+                        </div>
+                    </td>
+                    <td data-label="Trạng thái"><span class="badge rounded-pill {{ 'text-bg-secondary' if w.status == 'Đã hủy' else 'status' }}">{{ w.status }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <p class="text-secondary mb-0">Chưa có lịch tập.</p>
+    {% endif %}
+</section>

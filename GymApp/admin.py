@@ -5,7 +5,7 @@ from flask_login import current_user
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from GymApp import dao, db
-from GymApp.models import Exercise, Member, Plan, TrainingRule
+from GymApp.models import Exercise, Member, Plan, TrainingRule, WorkoutExercise
 
 
 # QTV
@@ -152,6 +152,8 @@ def change(section, form):
         elif not move:
             raise ValueError("Không tìm thấy bài tập.")
         if action == "delete":
+            if WorkoutExercise.query.filter_by(exercise_code=code).first():
+                raise ValueError("Bài tập đã có trong lịch. Hãy chuyển sang Ngừng sử dụng.")
             db.session.delete(move)
         else:
             move.name, move.muscle = text(form, "name"), text(form, "group")

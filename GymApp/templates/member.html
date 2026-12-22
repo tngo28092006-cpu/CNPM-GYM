@@ -1,7 +1,7 @@
 {% extends "layout/portal.html" %}
 {% set home, symbol, nav_title = 'member_home', 'person-vcard', 'Thẻ hội viên' %}
 {% set label = 'Thẻ hội viên' %}
-{% set subtitle = 'Thông tin cá nhân và thời hạn gói tập của bạn.' %}
+{% set subtitle = 'Gói tập, huấn luyện viên và lịch tập của bạn.' %}
 {% macro password_button() %}
 <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#change-password">
     <i class="bi bi-key" aria-hidden="true"></i>Đổi mật khẩu
@@ -53,6 +53,29 @@
             {% endif %}
         </section>
     </div>
+    <div class="col-12">
+        <section class="card p-4">
+            <h2 class="panel-title"><i class="bi bi-person-badge"></i>Huấn luyện viên cá nhân</h2>
+            {% if trainers %}
+                <form method="post" action="{{ url_for('select_trainer') }}" class="d-flex flex-wrap gap-2">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <select class="form-select w-auto flex-grow-1 mw-100" name="trainer_id"
+                            aria-label="Chọn huấn luyện viên" required>
+                        <option value="">Chọn huấn luyện viên</option>
+                        {% for trainer in trainers %}
+                            <option value="{{ trainer.id }}" {% if assignment and assignment.trainer_id == trainer.id %}selected{% endif %}>
+                                {{ trainer.name }} · HLV_{{ trainer.id }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    <button class="btn btn-primary">Lưu lựa chọn</button>
+                </form>
+            {% else %}
+                <p class="mb-0 text-secondary">Hiện chưa có huấn luyện viên.</p>
+            {% endif %}
+        </section>
+    </div>
+    <div class="col-12">{% include "layout/workouts.html" %}</div>
     <div class="col-12">
         <section class="card p-4">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">

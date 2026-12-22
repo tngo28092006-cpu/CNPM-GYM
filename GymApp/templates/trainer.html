@@ -1,9 +1,76 @@
 {% extends "layout/portal.html" %}
-{% set home, symbol, nav_title = 'trainer_home', 'person-badge', 'Hồ sơ của tôi' %}
-{% set label = 'Hồ sơ huấn luyện viên' %}
-{% set subtitle = 'Thông tin tài khoản của bạn tại NPTGym.' %}
+{% set home, symbol, nav_title = 'trainer_home', 'calendar-week', 'Lịch tập và hồ sơ' %}
+{% set label = 'Lịch tập' %}
+{% set subtitle = 'Mỗi hội viên được tập tối đa ' ~ limit ~ ' ngày mỗi tuần.' %}
 {% block content %}
 <div class="row g-4">
+    <div class="col-12">
+        <section class="card p-3 p-md-4">
+            <h2 class="panel-title"><i class="bi bi-calendar-plus"></i>Tạo lịch tập</h2>
+            {% if not members %}
+                <p class="mb-0 text-secondary">Chưa có hội viên chọn bạn làm huấn luyện viên.</p>
+            {% elif not exercises %}
+                <p class="mb-0 text-secondary">Danh mục chưa có bài tập đang sử dụng.</p>
+            {% else %}
+            <form method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="row g-3">
+                    <label class="col-lg-5 col-sm-6">Hội viên
+                        <select name="member_code" class="form-select mt-1" required>
+                            <option value="">Chọn hội viên</option>
+                            {% for m in members %}
+                                <option value="{{ m.code }}" {% if request.form.get('member_code') == m.code %}selected{% endif %}>
+                                    {{ m.name }} · {{ m.code }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label class="col-lg-3 col-sm-6">Ngày tập
+                        <input type="date" class="form-control mt-1" name="day" min="{{ today_vn() }}"
+                               value="{{ request.form.get('day', today_vn()) }}" required>
+                    </label>
+                    {% for key, title in [('starts', 'Bắt đầu'), ('ends', 'Kết thúc')] %}
+                        <label class="col-lg-2 col-6">{{ title }}
+                            <input type="time" class="form-control mt-1" name="{{ key }}" value="{{ request.form.get(key, '') }}" required>
+                        </label>
+                    {% endfor %}
+                </div>
+                <div id="exercises">
+                    {% set sets = request.form.getlist('sets') %}
+                    {% set reps = request.form.getlist('reps') %}
+                    {% for code in request.form.getlist('exercise_code') or [''] %}
+                    <div class="row g-2 mt-2 align-items-end">
+                        <label class="col-md col-12">Bài tập
+                            <select name="exercise_code" class="form-select mt-1" required>
+                                <option value="">Chọn bài tập</option>
+                                {% for ex in exercises %}
+                                    <option value="{{ ex.code }}" {% if code == ex.code %}selected{% endif %}>{{ ex.name }} · {{ ex.muscle }}</option>
+                                {% endfor %}
+                            </select>
+                        </label>
+                        <label class="col-md-2 col">Số hiệp
+                            <input class="form-control mt-1" type="number" name="sets" min="1" value="{{ sets[loop.index0] }}" required>
+                        </label>
+                        <label class="col-md-2 col">Lần/hiệp
+                            <input class="form-control mt-1" type="number" name="reps" min="1" value="{{ reps[loop.index0] }}" required>
+                        </label>
+                        <div class="col-auto">
+                            <button class="btn btn-outline-danger" type="button" aria-label="Bỏ bài tập" {% if loop.first %}disabled{% endif %}>
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="mt-4 d-flex gap-2 flex-wrap justify-content-between">
+                    <button id="add-exercise" type="button" class="btn btn-outline-primary">+ Thêm bài tập</button>
+                    <button class="btn btn-primary" type="submit">Lưu lịch tập</button>
+                </div>
+            </form>
+            {% endif %}
+        </section>
+    </div>
+    <div class="col-12">{% include "layout/workouts.html" %}</div>
     <div class="col-xl-5">{% include "layout/pass.html" %}</div>
     <div class="col-xl-7">
         <section class="card h-100 p-4">
@@ -12,4 +79,5 @@
         </section>
     </div>
 </div>
+<script defer src="{{ url_for('static', filename='js/trainer.js') }}"></script>
 {% endblock %}

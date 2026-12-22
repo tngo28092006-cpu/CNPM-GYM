@@ -6,9 +6,10 @@ from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from GymApp import billing, create_app, dao, db, login
+from GymApp import billing, create_app, dao, db, login, training
 from GymApp import admin as admin_panel
-from GymApp.models import Invoice, Member, MemberInfo, Payment, Plan, TrainingRule, User, UserRole
+from GymApp.models import (Exercise, Invoice, Member, MemberInfo, MemberTrainer, Payment, Plan,
+                           TrainingRule, User, UserRole)
 
 app = create_app()
 app.jinja_env.globals["today_vn"] = dao.today_vn
@@ -269,16 +270,55 @@ def member_home():
     pending = Invoice.query.filter_by(pending_code=member.code).first()
     return render_template("member.html", role="Hội viên", member=member, info=info, end=end,
                            active=member.registered <= dao.today_vn() < end, pending=pending,
+                           trainers=training.trainers(), assignment=db.session.get(MemberTrainer, member.code),
+                           workouts=training.schedule(current_user, member.code),
                            password_error=password_error), 400 if password_error else 200
 
 
+@app.post("/member/trainer")
+@login_required
+def select_trainer():
+    if current_user.role != UserRole.MEMBER:
+        abort(403)
+    info = MemberInfo.query.filter_by(user_id=current_user.id).first_or_404()
+    try:
+        training.select_trainer(info.code, request.form.get("trainer_id", type=int))
+        db.session.commit()
+        flash("Đã lưu huấn luyện viên cá nhân.", "success")
+    except ValueError as error:
+        db.session.rollback()
+        flash(str(error), "danger")
+    except IntegrityError:
+        db.session.rollback()
+        flash("Thông tin HLV đã thay đổi. Vui lòng chọn lại.", "danger")
+    return redirect(url_for("member_home"))
+
+
 # Huấn luyện viên
-@app.get("/trainer")
+@app.route("/trainer", methods=["GET", "POST"])
 @login_required
 def trainer_home():
     if current_user.role != UserRole.TRAINER:
         abort(403)
-    return render_template("trainer.html", role="Huấn luyện viên")
+    if request.method == "POST":
+        try:
+            training.create_workout(current_user, request.form)
+            db.session.commit()
+            flash("Đã lưu lịch tập cho hội viên.", "success")
+            return redirect(url_for("trainer_home"))
+        except ValueError as error:
+            db.session.rollback()
+            flash(str(error), "danger")
+        except IntegrityError:
+            db.session.rollback()
+            flash("Dữ liệu đã thay đổi. Vui lòng kiểm tra lại lịch tập.", "danger")
+
+    members = (Member.query.join(MemberTrainer).filter(MemberTrainer.trainer_id == current_user.id)
+               .order_by(Member.name).all())
+    exercises = Exercise.query.filter_by(status="Đang sử dụng").order_by(Exercise.code).all()
+    return render_template("trainer.html", role="Huấn luyện viên", members=members,
+                           exercises=exercises, workouts=training.schedule(current_user),
+                           limit=TrainingRule.weekly_limit()), 400 if request.method == "POST" else 200
 
 
 # Khởi chạy
