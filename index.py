@@ -8,14 +8,16 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from GymApp import create_app, dao, db, login
 from GymApp.services import admin as admin_panel, billing, training
+from GymApp.services.demo import seed_demo
 from GymApp.services.mail import send_registration
 from GymApp.models import (Exercise, Invoice, Member, Payment, Plan,
-                           TrainingRule, User, UserRole)
+                           TrainingRule, User, UserRole, init_db)
 
 app = create_app()
 app.jinja_env.globals["today_vn"] = dao.today_vn
 app.add_template_filter(admin_panel.money, "money")
 login.user_loader(dao.get_user_by_id)
+app.cli.add_command(seed_demo)
 
 
 @app.cli.command("update-expiry")
@@ -32,17 +34,7 @@ def update_expiry():
 @click.password_option()
 def init_admin(email, phone, password):
     """Tạo tài khoản quản trị trên máy chạy ứng dụng."""
-    email = email.strip().lower()
-    if "@" not in email or not phone.isdigit() or len(password) < 8:
-        raise click.ClickException("Kiểm tra email, số điện thoại và mật khẩu tối thiểu 8 ký tự.")
-    db.create_all()
-    admin_panel.init_catalog()
-    if User.query.filter((User.email == email) | (User.phone == phone)).first():
-        raise click.ClickException("Email hoặc số điện thoại đã tồn tại.")
-    db.session.add(User(email=email, phone=phone, role=UserRole.ADMIN,
-                        password_hash=generate_password_hash(password)))
-    db.session.commit()
-    click.echo("Đã tạo quản trị viên.")
+    create_account(UserRole.ADMIN, email, phone, password)
 
 
 # Tạo tài khoản nhân viên
@@ -52,16 +44,19 @@ def init_admin(email, phone, password):
 @click.option("--phone", prompt="Số điện thoại")
 @click.password_option()
 def init_staff(role, email, phone, password):
+    create_account(UserRole(role), email, phone, password)
+
+
+def create_account(role, email, phone, password):
     email, phone = email.strip().lower(), phone.strip()
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(email) > 128:
         raise click.ClickException("Email không hợp lệ.")
     if not re.fullmatch(r"[0-9]{9,15}", phone) or not 8 <= len(password) <= 128:
         raise click.ClickException("Cần số điện thoại 9–15 chữ số và mật khẩu 8–128 ký tự.")
-    db.create_all()
-    admin_panel.init_catalog()
+    init_db()
     if Member.query.filter_by(phone=phone).first():
         raise click.ClickException("Số điện thoại đã được sử dụng.")
-    user = User(email=email, phone=phone, role=UserRole(role),
+    user = User(email=email, phone=phone, role=role,
                 password_hash=generate_password_hash(password))
     db.session.add(user)
     try:
@@ -69,7 +64,7 @@ def init_staff(role, email, phone, password):
     except IntegrityError:
         db.session.rollback()
         raise click.ClickException("Email hoặc số điện thoại đã được sử dụng.")
-    click.echo("Đã tạo tài khoản " + role)
+    click.echo("Đã tạo tài khoản " + role.value)
 
 
 HOME = {
@@ -161,21 +156,9 @@ def manage(section):
 
 
 @app.cli.command("init-db")
-def init_db():
-    db.create_all()
-    admin_panel.init_catalog()
+def init_db_command():
+    init_db()
     click.echo("Đã khởi tạo các bảng còn thiếu.")
-
-
-@app.cli.command("seed-demo")
-def seed_demo():
-    db.create_all()
-    admin_panel.init_catalog()
-    try:
-        dao.seed_demo()
-    except ValueError as error:
-        raise click.ClickException(str(error)) from error
-    click.echo("Đã thêm dữ liệu mẫu gồm 248 hội viên.")
 
 
 # Quy định tập luyện
@@ -385,6 +368,5 @@ def trainer_home():
 # Khởi chạy
 if __name__ == "__main__":
     with app.app_context():
-        db.create_all()
-        admin_panel.init_catalog()
+        init_db()
     app.run()

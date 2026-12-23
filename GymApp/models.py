@@ -1,8 +1,13 @@
+import json
 from enum import Enum
+
+import click
+from sqlalchemy import inspect
+from werkzeug.security import generate_password_hash
 
 from flask_login import UserMixin
 
-from GymApp import db
+from GymApp import ROOT, create_app, db, init_mysql
 
 
 # Phân quyền
@@ -153,3 +158,77 @@ class WorkoutExercise(db.Model):
     exercise = db.relationship(Exercise, lazy="joined")
     sets = db.Column(db.Integer, nullable=False)
     reps = db.Column(db.Integer, nullable=False)
+
+
+# Dữ liệu ban đầu
+def init_catalog():
+    if db.session.get(TrainingRule, 1) is None:
+        db.session.add(TrainingRule(id=1, max_days=7))
+    if not Plan.query.first() and not Exercise.query.first():
+        exercises = [
+            ("Squat", "Chân, mông", "Thanh tạ"), ("Bench Press", "Ngực", "Ghế tập, thanh tạ"),
+            ("Lunge", "Chân, mông", "Tạ đơn"), ("Lat Pulldown", "Lưng", "Máy kéo cáp"),
+            ("Deadlift", "Lưng, chân", "Thanh tạ"), ("Leg Press", "Chân", "Máy đạp chân"),
+            ("Dumbbell Row", "Lưng", "Tạ đơn"), ("Push-up", "Ngực, tay sau", "Không cần"),
+        ]
+        for i, (name, muscle, equipment) in enumerate(exercises, 1):
+            db.session.add(Exercise(code=f"BT_{i:03}", name=name, muscle=muscle,
+                                    equipment=equipment, status="Ngừng sử dụng" if i == 6 else "Đang sử dụng"))
+    for i, (name, months, price) in enumerate([
+        ("Cơ bản", 1, 500000), ("Tiêu chuẩn", 3, 1200000),
+        ("Nâng cao", 6, 2000000), ("Cả năm", 12, 3500000)
+    ], 1):
+        if not Plan.query.filter_by(months=months).first():
+            db.session.add(Plan(code=f"GT_{i:02}", name=name, months=months, price=price))
+    db.session.commit()
+
+
+# Tài khoản đăng nhập NPTGym
+def create_users():
+    accounts = json.loads((ROOT / "GymApp/data/users.json").read_text(encoding="utf-8"))
+    pending = []
+    for item in accounts:
+        role = UserRole(item["role"])
+        email = item["email"].strip().lower()
+        phone = item["phone"]
+        user = User.query.filter_by(email=email).first()
+        if user and user.role == role:
+            click.echo(f"{email} đã tồn tại, giữ nguyên mật khẩu.")
+            continue
+        if user or User.query.filter_by(phone=phone).first() or Member.query.filter_by(phone=phone).first():
+            raise click.ClickException(f"Kiểm tra vai trò hoặc số điện thoại trùng của {email}.")
+        pending.append(User(email=email, phone=phone, role=role))
+
+    if not pending:
+        return
+
+    password = click.prompt("Mật khẩu chung cho QTV và nhân viên mới (8–128 ký tự)", type=str, hide_input=True,
+                            confirmation_prompt="Nhập lại mật khẩu mẫu")
+    if not password.strip() or not 8 <= len(password) <= 128:
+        raise click.ClickException("Mật khẩu phải có từ 8 đến 128 ký tự.")
+    for user in pending:
+        user.password_hash = generate_password_hash(password)
+        db.session.add(user)
+    db.session.commit()
+    for user in pending:
+        click.echo(f"Đã tạo {user.email} ({user.role.value})")
+
+
+# Khởi tạo CSDL
+def init_db():
+    tables = inspect(db.engine).get_table_names()
+    if "gym_member_info" in tables or "gym_member_trainers" in tables:
+        raise click.ClickException("Dừng Flask và chạy python -m GymApp.services.merge_members trước.")
+    db.create_all()
+    init_catalog()
+
+
+# Chạy từ thư mục dự án: python -m GymApp.models
+if __name__ == "__main__":
+    init_mysql()
+    app = create_app()
+    with app.app_context():
+        click.echo(f"CSDL: {db.engine.name} · {db.engine.url.database}")
+        init_db()
+        create_users()
+        click.echo("Đã khởi tạo bảng và tài khoản.")

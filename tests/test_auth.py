@@ -6,7 +6,7 @@ os.environ["DATABASE_URL"] = "sqlite://"
 from index import app
 from GymApp import db
 from werkzeug.security import generate_password_hash
-from GymApp.models import User, UserRole
+from GymApp.models import User, UserRole, init_catalog
 from sqlalchemy.exc import StatementError
 
 
@@ -65,7 +65,6 @@ class LoginTest(AppTestCase):
             db.session.rollback()
 
     def test_management(self):
-        from GymApp.services.admin import init_catalog
         from GymApp.models import Exercise, Plan
         with app.app_context():
             init_catalog()
@@ -148,9 +147,9 @@ class LoginTest(AppTestCase):
         from datetime import date
         from GymApp import dao
         from GymApp.models import Member, Payment, Invoice
-        from GymApp.services import billing, admin
+        from GymApp.services import billing
         with app.app_context():
-            admin.init_catalog()
+            init_catalog()
             member = Member(code="A", name="Mai", phone="0901234567",
                             registered=date(2026, 12, 22), months=1)
             db.session.add(member)
@@ -206,7 +205,6 @@ class LoginTest(AppTestCase):
 
     def test_counter(self):
         from GymApp import dao
-        from GymApp.services.admin import init_catalog
         from GymApp.models import Invoice, Payment, Plan, Member
 
         with app.app_context():
@@ -328,11 +326,10 @@ class LoginTest(AppTestCase):
     def test_demo_revenue(self):
         from datetime import date
         from unittest.mock import patch
-        from setup_mysql import create_demo_members, create_demo_revenue
-        from GymApp.services.admin import init_catalog
+        from GymApp.services.demo import create_demo_members, create_demo_revenue
         from GymApp.models import Invoice, Payment, Member
         from GymApp import dao
-        with app.app_context(), patch("setup_mysql.today_vn", return_value=date(2025, 12, 21)):
+        with app.app_context(), patch("GymApp.services.demo.today_vn", return_value=date(2025, 12, 21)):
             init_catalog()
             create_demo_members()
             original = db.session.get(Member, "HV_901")

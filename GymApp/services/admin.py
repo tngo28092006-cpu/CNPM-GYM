@@ -72,29 +72,6 @@ def admin_page():
                            page=page, pages=pages, params=params)
 
 
-# Gói tập
-def init_catalog():
-    if db.session.get(TrainingRule, 1) is None:
-        db.session.add(TrainingRule(id=1, max_days=7))
-    if not Plan.query.first() and not Exercise.query.first():
-        exercises = [
-            ("Squat", "Chân, mông", "Thanh tạ"), ("Bench Press", "Ngực", "Ghế tập, thanh tạ"),
-            ("Lunge", "Chân, mông", "Tạ đơn"), ("Lat Pulldown", "Lưng", "Máy kéo cáp"),
-            ("Deadlift", "Lưng, chân", "Thanh tạ"), ("Leg Press", "Chân", "Máy đạp chân"),
-            ("Dumbbell Row", "Lưng", "Tạ đơn"), ("Push-up", "Ngực, tay sau", "Không cần"),
-        ]
-        for i, (name, muscle, equipment) in enumerate(exercises, 1):
-            db.session.add(Exercise(code=f"BT_{i:03}", name=name, muscle=muscle,
-                                    equipment=equipment, status="Ngừng sử dụng" if i == 6 else "Đang sử dụng"))
-    for i, (name, months, price) in enumerate([
-        ("Cơ bản", 1, 500000), ("Tiêu chuẩn", 3, 1200000),
-        ("Nâng cao", 6, 2000000), ("Cả năm", 12, 3500000)
-    ], 1):
-        if not Plan.query.filter_by(months=months).first():
-            db.session.add(Plan(code=f"GT_{i:02}", name=name, months=months, price=price))
-    db.session.commit()
-
-
 def text(form, key, limit=80):
     value = form.get(key, "").strip()
     if not 0 < len(value) <= limit:

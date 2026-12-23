@@ -6,15 +6,14 @@ from werkzeug.security import check_password_hash
 from tests.test_auth import AppTestCase
 from index import app
 from GymApp import dao, db
-from GymApp.services import admin
-from GymApp.models import Invoice, Member, Payment, User, UserRole
+from GymApp.models import Invoice, Member, Payment, User, UserRole, init_catalog
 
 
 class RegistrationTest(AppTestCase):
     def setUp(self):
         super().setUp()
         with app.app_context():
-            admin.init_catalog()
+            init_catalog()
         self.form = dict(name="Lê An", email="An@example.org", phone="0912345678",
                          gender="Nữ", birth_year="2000", password="example456", confirm="example456",
                          csrf_token=self.token("/register"))

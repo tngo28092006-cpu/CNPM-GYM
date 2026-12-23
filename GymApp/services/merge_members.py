@@ -3,9 +3,9 @@ import json
 from datetime import datetime
 
 import click
-from sqlalchemy import inspect, text
+from sqlalchemy import create_engine, inspect, text
 
-from GymApp import ROOT
+from GymApp import ROOT, create_app, db
 
 
 def merge_members(engine):
@@ -77,3 +77,30 @@ def merge_members(engine):
         for table in old:
             conn.execute(text(f"DROP TABLE {table}"))
     click.echo(f"Đã gộp và kiểm tra {len(members)} hội viên.")
+
+
+# Chỉ nâng cấp CSDL cũ trên máy cá nhân
+@click.command()
+def upgrade():
+    with create_app().app_context():
+        click.echo(f"CSDL: {db.engine.name} · {db.engine.url.database}")
+        url = db.engine.url
+        if not {"gym_member_info", "gym_member_trainers"}.intersection(inspect(db.engine).get_table_names()):
+            click.echo("Không cần gộp bảng.")
+            return
+        if db.engine.name == "sqlite":
+            merge_members(db.engine)
+            return
+        if url.drivername != "mysql+pymysql" or url.host not in ("localhost", "127.0.0.1"):
+            raise click.ClickException("Chỉ hỗ trợ MySQL cục bộ.")
+        click.echo(f"Gộp hồ sơ hội viên trong {url.database} tại {url.host}.")
+        password = click.prompt("Mật khẩu root MySQL", hide_input=True, show_default=False, default="")
+        engine = create_engine(url.set(username="root", password=password))
+        try:
+            merge_members(engine)
+        finally:
+            engine.dispose()
+
+
+if __name__ == "__main__":
+    upgrade()

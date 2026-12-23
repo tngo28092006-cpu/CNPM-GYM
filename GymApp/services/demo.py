@@ -1,0 +1,147 @@
+"""Dữ liệu minh họa, chỉ nạp khi được yêu cầu."""
+import json
+from datetime import time, timedelta
+
+import click
+from flask.cli import with_appcontext
+from werkzeug.security import generate_password_hash
+
+from GymApp import ROOT, db
+from GymApp.dao import expiry, today_vn
+from GymApp.models import Invoice, Member, Payment, Plan, User, UserRole, Workout, init_db
+from GymApp.services.admin import money
+
+MEMBERS = ROOT / "GymApp/data/member.json"
+
+
+# Hội viên mẫu, chỉ dùng khi chạy với --members
+def create_demo_members():
+    members = json.loads(MEMBERS.read_text(encoding="utf-8"))
+    created = 0
+    for item in members:
+        code = item["code"]
+        email = item["email"]
+        phone = item["phone"]
+        member = db.session.get(Member, code)
+        if (member and member.user and member.user.role == UserRole.MEMBER
+                and member.user.email == email and member.user.phone == phone):
+            continue
+
+        existing = User.query.filter((User.email == email) | (User.phone == phone)).first()
+        if existing or member or Member.query.filter_by(phone=phone).first():
+            raise click.ClickException(f"{code} bị trùng mã, email hoặc số điện thoại. Không ghi đè dữ liệu.")
+
+        user = User(email=email, phone=phone, role=UserRole.MEMBER,
+                    password_hash=generate_password_hash("123456"))
+        member = Member(code=code, name=item["name"], phone=phone,
+                        registered=today_vn(), months=0, user=user, gender=item["gender"],
+                        birth_year=item["birth_year"])
+        db.session.add(member)
+        created += 1
+
+    db.session.commit()
+    click.echo(f"Đã thêm {created} hội viên mẫu. Giữ nguyên {len(members) - created} tài khoản cũ.")
+
+
+# Doanh thu mẫu cho các tài khoản trong member.json
+def create_demo_revenue():
+    # Mỗi dòng gồm số tháng từ lần đăng ký đầu và thời hạn các gói đã mua.
+    history = {
+        "HV_901": (11, [12]),
+        "HV_902": (10, [6, 6]),
+        "HV_903": (9, [3, 3, 3, 3]),
+        "HV_904": (8, [6, 3]),
+        "HV_905": (7, [12]),
+        "HV_906": (6, [1, 3, 1]),
+        "HV_907": (5, [1, 1, 3, 6]),
+        "HV_908": (4, [3, 1]),
+        "HV_909": (2, [1, 1, 1]),
+        "HV_910": (0, [12]),
+    }
+    today = today_vn()
+    plans = {plan.months: plan for plan in Plan.query.all()}
+    count = total = 0
+    for item in json.loads(MEMBERS.read_text(encoding="utf-8")):
+        code = item["code"]
+        if code not in history:
+            continue
+        member = Member.query.filter_by(code=code).with_for_update().first()
+        if (not member or not member.user or member.user.role != UserRole.MEMBER
+                or member.user.email != item["email"] or member.user.phone != item["phone"]
+                or member.phone != item["phone"] or member.name != item["name"]):
+            click.echo(f"Bỏ qua {code} vì chưa có hồ sơ mẫu khớp.")
+            continue
+        if (member.months or Invoice.query.filter_by(member_code=code).first()
+                or Payment.query.filter_by(member_code=code).first()):
+            click.echo(f"Bỏ qua {code} vì đã có gói tập, phiếu hoặc giao dịch.")
+            continue
+
+        months_ago, purchases = history[code]
+        # Phân bổ giao dịch theo tháng dương lịch, tính hạn gói theo số ngày.
+        day = min(today.day, int(code[-2:]) + 3)
+        end = None
+        for months in purchases:
+            year_offset, month = divmod(today.month - 1 - months_ago, 12)
+            paid_on = today.replace(year=today.year + year_offset, month=month + 1, day=day)
+            if end is None:
+                member.registered = paid_on
+            plan = plans.get(months)
+            if not plan or paid_on > today:
+                raise click.ClickException(f"Kiểm tra gói và ngày thanh toán mẫu của {code}.")
+            payment = Payment(member_code=code, amount=plan.price, paid_on=paid_on)
+            db.session.add(payment)
+            db.session.flush()
+            end = expiry(paid_on, months, end)
+            db.session.add(Invoice(member_code=code, member_name=member.name,
+                                   plan_name=plan.name, months=months, amount=plan.price,
+                                   created=paid_on, payment_id=payment.id,
+                                   confirmed_by=Invoice.DEMO, valid_until=end))
+            member.months = months
+            months_ago -= months
+            count += 1
+            total += plan.price
+    db.session.commit()
+    click.echo(f"Đã thêm {count} hóa đơn mẫu, tổng {money(total)}.")
+
+
+# Dữ liệu mẫu
+def create_sample_data():
+    if Member.query.first() or Workout.query.first() or Payment.query.first():
+        raise ValueError("Đã có dữ liệu. Không thêm mẫu.")
+    today = today_vn()
+    names = ["Nguyễn An", "Trần Bình", "Lê Chi", "Phạm Duy", "Võ Hà", "Đỗ Khánh",
+             "Bùi Linh", "Đặng Minh"]
+    for i in range(248):
+        number = 248 - i
+        m = Member(code=f"HV_{number:03}", name=names[i] if i < len(names) else f"Hội viên {number:03}",
+                   phone=f"0900000{number:03}", months=(3, 6, 1, 12)[i % 4],
+                   registered=today - timedelta(days=i % 25 if i < 196 else 400))
+        if i < 12:
+            m.sessions.append(Workout(day=today, starts=time(8+i),
+                                      trainer=("Minh Khang", "Thanh Mai")[i % 2],
+                                      status="Đã xác nhận"))
+        db.session.add(m)
+    for i, amount in enumerate([500000, 1200000, 2000000, 3500000, 500000, 1200000, 500000]):
+        db.session.add(Payment(paid_on=today-timedelta(days=i), amount=amount,
+                               member_code=f"HV_{248-i}"))
+    db.session.commit()
+
+
+@click.command("seed-demo")
+@click.option("--members", is_flag=True, help="Thêm hội viên từ member.json.")
+@click.option("--revenue", is_flag=True, help="Thêm doanh thu cho hội viên mẫu.")
+@with_appcontext
+def seed_demo(members, revenue):
+    """Nạp dữ liệu thử nghiệm."""
+    init_db()
+    if members:
+        create_demo_members()
+    if revenue:
+        create_demo_revenue()
+    if members or revenue:
+        return
+    try:
+        create_sample_data()
+    except ValueError as error:
+        raise click.ClickException(str(error)) from error
+    click.echo("Đã thêm dữ liệu mẫu gồm 248 hội viên.")

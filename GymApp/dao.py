@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta, timezone, time
+from datetime import date, datetime, timedelta, timezone
 from werkzeug.security import check_password_hash
 from sqlalchemy import event, inspect
 
@@ -37,29 +37,6 @@ def expiry(start, months, previous_end=None):
 def membership_end(member):
     end = db.session.query(db.func.max(Invoice.valid_until)).filter_by(member_code=member.code).scalar()
     return end or expiry(member.registered, member.months)
-
-
-# Dữ liệu mẫu
-def seed_demo():
-    if Member.query.first() or Workout.query.first() or Payment.query.first():
-        raise ValueError("Đã có dữ liệu. Không thêm mẫu.")
-    today = today_vn()
-    names = ["Nguyễn An", "Trần Bình", "Lê Chi", "Phạm Duy", "Võ Hà", "Đỗ Khánh",
-             "Bùi Linh", "Đặng Minh"]
-    for i in range(248):
-        number = 248 - i
-        m = Member(code=f"HV_{number:03}", name=names[i] if i < len(names) else f"Hội viên {number:03}",
-                   phone=f"0900000{number:03}", months=(3, 6, 1, 12)[i % 4],
-                   registered=today - timedelta(days=i % 25 if i < 196 else 400))
-        if i < 12:
-            m.sessions.append(Workout(day=today, starts=time(8+i),
-                                      trainer=("Minh Khang", "Thanh Mai")[i % 2],
-                                      status="Đã xác nhận"))
-        db.session.add(m)
-    for i, amount in enumerate([500000, 1200000, 2000000, 3500000, 500000, 1200000, 500000]):
-        db.session.add(Payment(paid_on=today-timedelta(days=i), amount=amount,
-                               member_code=f"HV_{248-i}"))
-    db.session.commit()
 
 
 # Giới hạn ngày tập theo hội viên

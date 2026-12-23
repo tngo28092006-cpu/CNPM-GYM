@@ -2,7 +2,10 @@ import os
 import secrets
 from pathlib import Path
 
-from dotenv import load_dotenv
+import click
+import pymysql
+from dotenv import load_dotenv, set_key
+from sqlalchemy.engine import URL
 from flask import Flask
 from flask_login import LoginManager
 from flask_sqlalchemy import SQLAlchemy
@@ -29,3 +32,29 @@ def create_app():
     login.init_app(app)
     CSRFProtect(app)
     return app
+
+
+# Chỉ dùng khi cài MySQL lần đầu trên máy cá nhân
+def init_mysql():
+    load_dotenv(ROOT / ".env")
+    if os.getenv("DATABASE_URL"):
+        return
+    root_password = click.prompt("Mật khẩu root MySQL", hide_input=True, show_default=False, default="")
+    # Tài khoản MySQL riêng cho Flask, không lưu mật khẩu root.
+    username = "nptgym_" + secrets.token_hex(4)
+    password = secrets.token_urlsafe(32) + "aA1!"
+    with pymysql.connect(host="127.0.0.1", port=3306, user="root", password=root_password,
+                         connect_timeout=5) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("CREATE DATABASE IF NOT EXISTS cnpm_gym CHARACTER SET utf8mb4")
+            cursor.execute("CREATE USER %s@'127.0.0.1' IDENTIFIED BY %s", (username, password))
+            cursor.execute(r"GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, INDEX, REFERENCES "
+                           r"ON `cnpm\_gym`.* TO %s@'127.0.0.1'", (username,))
+
+    url = URL.create("mysql+pymysql", username=username, password=password,
+                     host="127.0.0.1", port=3306, database="cnpm_gym", query={"charset": "utf8mb4"})
+    value = url.render_as_string(hide_password=False)
+    env_file = ROOT / ".env"
+    env_file.touch(mode=0o600, exist_ok=True)
+    set_key(str(env_file), "DATABASE_URL", value)
+    os.environ["DATABASE_URL"] = value

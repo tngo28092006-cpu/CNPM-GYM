@@ -4,9 +4,8 @@ from unittest.mock import patch
 from tests.test_auth import AppTestCase
 from index import app
 from GymApp import db
-from GymApp.services import admin
 from GymApp.models import (Member, Payment, TrainingRule, User,
-                           UserRole, Workout, WorkoutDetail, WorkoutExercise)
+                           UserRole, Workout, WorkoutDetail, WorkoutExercise, init_catalog)
 
 
 class TrainingTest(AppTestCase):
@@ -17,7 +16,7 @@ class TrainingTest(AppTestCase):
         clock.start()
         self.addCleanup(clock.stop)
         with app.app_context():
-            admin.init_catalog()
+            init_catalog()
             trainer = User.query.filter_by(role=UserRole.TRAINER).one()
             account = User.query.filter_by(role=UserRole.MEMBER).one()
             other = User(email="other@example.org", phone="0900888800", role=UserRole.TRAINER,
