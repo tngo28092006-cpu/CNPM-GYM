@@ -69,11 +69,29 @@ class TrainingTest(AppTestCase):
         self.assertIn("3 × 12", page)
         self.assertIn("4 × 8", page)
         self.assertEqual(self.client.post("/trainer", data=dict(csrf_token=self.token("/member"))).status_code, 403)
-        for invalid in (self.member, 0, 10**30):
+        for invalid in (self.member, -1, "", "abc", 10**30):
             self.assertIn("hợp lệ", self.choose(invalid).text)
         with app.app_context():
             self.assertEqual(db.session.get(Member, "A").trainer_id, self.trainer)
             self.assertEqual(Payment.query.count(), 0)
+
+    def test_optional_trainer(self):
+        self.assertEqual(self.book().status_code, 302)
+        self.switch("member")
+        result = self.choose(0)
+        self.assertEqual(result.status_code, 200)
+        self.assertIn("Đã lưu lựa chọn tự tập.", result.text)
+        self.assertIn('value="0" selected>Không chọn huấn luyện viên', result.text)
+        self.assertIn("3 × 12", result.text)
+        with app.app_context():
+            self.assertIsNone(db.session.get(Member, "A").trainer_id)
+            self.assertEqual(Workout.query.count(), 1)
+        self.switch("trainer")
+        self.assertEqual(self.book(day="2026-12-22").status_code, 400)
+        self.switch("member")
+        self.assertEqual(self.choose(self.other).status_code, 200)
+        with app.app_context():
+            self.assertEqual(db.session.get(Member, "A").trainer_id, self.other)
 
     def test_trainer_display_names(self):
         with app.app_context():

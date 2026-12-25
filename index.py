@@ -328,7 +328,10 @@ def select_trainer():
     try:
         training.select_trainer(member, request.form.get("trainer_id", type=int))
         db.session.commit()
-        flash("Đã lưu huấn luyện viên cá nhân.", "success")
+        if member.trainer_id is None:
+            flash("Đã lưu lựa chọn tự tập.", "success")
+        else:
+            flash("Đã lưu huấn luyện viên cá nhân.", "success")
     except ValueError as error:
         db.session.rollback()
         flash(str(error), "danger")

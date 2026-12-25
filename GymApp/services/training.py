@@ -27,6 +27,9 @@ def trainers():
 
 
 def select_trainer(member, trainer_id):
+    if trainer_id == 0:
+        member.trainer_id = None
+        return
     if not trainer_id or not 1 <= trainer_id <= 2147483647:
         raise ValueError("Vui lòng chọn huấn luyện viên hợp lệ.")
     if not User.query.filter_by(id=trainer_id, role=UserRole.TRAINER).first():

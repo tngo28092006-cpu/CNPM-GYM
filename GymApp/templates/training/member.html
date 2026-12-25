@@ -83,7 +83,7 @@
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <select class="form-select" name="trainer_id"
                             aria-label="Chọn huấn luyện viên" required>
-                        <option value="">Chọn huấn luyện viên</option>
+                        <option value="0" {% if member.trainer_id is none %}selected{% endif %}>Không chọn huấn luyện viên</option>
                         {% for trainer in trainers %}
                             <option value="{{ trainer.id }}" {% if member.trainer_id == trainer.id %}selected{% endif %}>
                                 {{ trainer.name }}
