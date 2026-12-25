@@ -1,6 +1,6 @@
 """Dữ liệu minh họa, chỉ nạp khi được yêu cầu."""
 import json
-from datetime import time, timedelta
+from datetime import date, time, timedelta
 
 import click
 from flask.cli import with_appcontext
@@ -14,17 +14,28 @@ from GymApp.services.admin import money
 MEMBERS = ROOT / "GymApp/data/member.json"
 
 
+# Nhận diện cả 10 tài khoản mẫu cũ để giữ nguyên email và mật khẩu đã lưu.
+def matches_demo(member, item):
+    emails = [item["email"]]
+    number = int(item["code"][3:]) - 900
+    if 1 <= number <= 10:
+        emails.append(f"hv{number:02}@nptgym.test")
+    return (member and member.user and member.user.role == UserRole.MEMBER
+            and member.user.email in emails and member.user.phone == item["phone"]
+            and member.phone == item["phone"])
+
+
 # Hội viên mẫu, chỉ dùng khi chạy với --members
 def create_demo_members():
     members = json.loads(MEMBERS.read_text(encoding="utf-8"))
+    trainers = {u.email: u.id for u in User.query.filter_by(role=UserRole.TRAINER)}
     created = 0
     for item in members:
         code = item["code"]
         email = item["email"]
         phone = item["phone"]
         member = db.session.get(Member, code)
-        if (member and member.user and member.user.role == UserRole.MEMBER
-                and member.user.email == email and member.user.phone == phone):
+        if matches_demo(member, item):
             continue
 
         existing = User.query.filter((User.email == email) | (User.phone == phone)).first()
@@ -32,10 +43,10 @@ def create_demo_members():
             raise click.ClickException(f"{code} bị trùng mã, email hoặc số điện thoại. Không ghi đè dữ liệu.")
 
         user = User(email=email, phone=phone, role=UserRole.MEMBER,
-                    password_hash=generate_password_hash("123456"))
+                    password_hash=generate_password_hash(item["password"]))
         member = Member(code=code, name=item["name"], phone=phone,
-                        registered=today_vn(), months=0, user=user, gender=item["gender"],
-                        birth_year=item["birth_year"])
+                        registered=date.fromisoformat(item["registered"]), months=0, user=user, gender=item["gender"],
+                        birth_year=item["birth_year"], trainer_id=trainers.get(item["trainer"]))
         db.session.add(member)
         created += 1
 
@@ -45,30 +56,13 @@ def create_demo_members():
 
 # Doanh thu mẫu cho các tài khoản trong member.json
 def create_demo_revenue():
-    # Mỗi dòng gồm số tháng từ lần đăng ký đầu và thời hạn các gói đã mua.
-    history = {
-        "HV_901": (11, [12]),
-        "HV_902": (10, [6, 6]),
-        "HV_903": (9, [3, 3, 3, 3]),
-        "HV_904": (8, [6, 3]),
-        "HV_905": (7, [12]),
-        "HV_906": (6, [1, 3, 1]),
-        "HV_907": (5, [1, 1, 3, 6]),
-        "HV_908": (4, [3, 1]),
-        "HV_909": (2, [1, 1, 1]),
-        "HV_910": (0, [12]),
-    }
     today = today_vn()
     plans = {plan.months: plan for plan in Plan.query.all()}
     count = total = 0
     for item in json.loads(MEMBERS.read_text(encoding="utf-8")):
         code = item["code"]
-        if code not in history:
-            continue
         member = Member.query.filter_by(code=code).with_for_update().first()
-        if (not member or not member.user or member.user.role != UserRole.MEMBER
-                or member.user.email != item["email"] or member.user.phone != item["phone"]
-                or member.phone != item["phone"] or member.name != item["name"]):
+        if not matches_demo(member, item) or member.name != item["name"]:
             click.echo(f"Bỏ qua {code} vì chưa có hồ sơ mẫu khớp.")
             continue
         if (member.months or Invoice.query.filter_by(member_code=code).first()
@@ -76,28 +70,31 @@ def create_demo_revenue():
             click.echo(f"Bỏ qua {code} vì đã có gói tập, phiếu hoặc giao dịch.")
             continue
 
-        months_ago, purchases = history[code]
-        # Phân bổ giao dịch theo tháng dương lịch, tính hạn gói theo số ngày.
-        day = min(today.day, int(code[-2:]) + 3)
+        plan = plans.get(item["months"])
+        start = date.fromisoformat(item["registered"])
+        if not plan or start > today:
+            raise click.ClickException(f"Kiểm tra gói và ngày đăng ký của {code}.")
+        member.registered = start
+        if not item["paid"]:
+            db.session.add(Invoice(member_code=code, member_name=member.name,
+                                   pending_code=code, created=start, plan_name=plan.name,
+                                   months=plan.months, amount=plan.price))
+            continue
+
         end = None
-        for months in purchases:
-            year_offset, month = divmod(today.month - 1 - months_ago, 12)
-            paid_on = today.replace(year=today.year + year_offset, month=month + 1, day=day)
-            if end is None:
-                member.registered = paid_on
-            plan = plans.get(months)
-            if not plan or paid_on > today:
-                raise click.ClickException(f"Kiểm tra gói và ngày thanh toán mẫu của {code}.")
+        for day in [item["registered"], *item["renewals"]]:
+            paid_on = date.fromisoformat(day)
+            if not start <= paid_on <= today:
+                raise click.ClickException(f"Kiểm tra ngày thanh toán mẫu của {code}.")
             payment = Payment(member_code=code, amount=plan.price, paid_on=paid_on)
             db.session.add(payment)
             db.session.flush()
-            end = expiry(paid_on, months, end)
+            end = expiry(paid_on, plan.months, end)
             db.session.add(Invoice(member_code=code, member_name=member.name,
-                                   plan_name=plan.name, months=months, amount=plan.price,
+                                   plan_name=plan.name, months=plan.months, amount=plan.price,
                                    created=paid_on, payment_id=payment.id,
                                    confirmed_by=Invoice.DEMO, valid_until=end))
-            member.months = months
-            months_ago -= months
+            member.months = plan.months
             count += 1
             total += plan.price
     db.session.commit()

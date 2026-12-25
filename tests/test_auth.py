@@ -329,18 +329,37 @@ class LoginTest(AppTestCase):
         from GymApp.services.demo import create_demo_members, create_demo_revenue
         from GymApp.models import Invoice, Payment, Member
         from GymApp import dao
-        with app.app_context(), patch("GymApp.services.demo.today_vn", return_value=date(2025, 12, 21)):
+        today = date(2026, 12, 26)
+        with (app.app_context(), patch("GymApp.services.demo.today_vn", return_value=today),
+              patch("GymApp.dao.today_vn", return_value=today)):
             init_catalog()
+            trainer = User.query.filter_by(role=UserRole.TRAINER).first()
+            trainer.email = "hlvphuc@nptgym.com"
             create_demo_members()
             original = db.session.get(Member, "HV_901")
+            original.user.email = "hv01@nptgym.test"
+            old_hash = original.user.password_hash
+            db.session.commit()
+            create_demo_members()
+            self.assertEqual(Member.query.count(), 100)
+            self.assertEqual(original.user.password_hash, old_hash)
+            self.assertEqual(original.user.email, "hv01@nptgym.test")
+            self.assertTrue(dao.auth_user("nptgym261demo911@gmail.com", "12345678"))
+            self.assertTrue(Member.query.filter_by(trainer_id=trainer.id).first())
+            self.assertTrue(Member.query.filter_by(trainer_id=None).first())
             db.session.add(Payment(member_code=original.code, amount=123000, paid_on=original.registered))
             db.session.commit()
             create_demo_revenue()
             first = Payment.query.count()
             self.assertEqual(original.months, 0)
             self.assertFalse(Invoice.query.filter_by(member_code=original.code).first())
-            self.assertGreater(first, 10)
-            self.assertEqual(dao.monthly_report(2025)["demo_total"], sum(p.amount for p in Payment.query) - 123000)
+            self.assertGreater(first, 100)
+            report = dao.monthly_report(2026)
+            self.assertEqual(sum(report["registrations"]), 100)
+            self.assertTrue(all(report["revenue"]))
+            self.assertTrue(0 < report["active"] < 95)
+            self.assertEqual(Invoice.query.filter_by(payment_id=None).count(), 4)
+            self.assertEqual(report["demo_total"], sum(p.amount for p in Payment.query) - 123000)
             create_demo_revenue()
             self.assertEqual(Payment.query.count(), first)
             demo_id = Invoice.query.filter_by(confirmed_by=Invoice.DEMO).first().payment_id
