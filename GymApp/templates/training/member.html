@@ -86,7 +86,7 @@
                         <option value="">Chọn huấn luyện viên</option>
                         {% for trainer in trainers %}
                             <option value="{{ trainer.id }}" {% if member.trainer_id == trainer.id %}selected{% endif %}>
-                                {{ trainer.name }} · HLV_{{ trainer.id }}
+                                {{ trainer.name }}
                             </option>
                         {% endfor %}
                     </select>

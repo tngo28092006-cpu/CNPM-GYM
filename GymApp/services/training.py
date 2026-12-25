@@ -1,15 +1,29 @@
+import json
 from datetime import date, time
 
-from GymApp import dao, db
+from GymApp import ROOT, dao, db
 from GymApp.models import (Employee, Exercise, Member, User, UserRole,
                            Workout, WorkoutDetail, WorkoutExercise)
 
 
+# Tên hiển thị của HLV
+TRAINER_NAMES = {
+    item["email"]: item["name"]
+    for item in json.loads((ROOT / "GymApp/data/users.json").read_text(encoding="utf-8"))
+    if item["role"] == "trainer" and item.get("name")
+}
+
+
+def trainer_name(email, name=None):
+    return name or TRAINER_NAMES.get(email) or email.split("@")[0]
+
+
 # Chọn HLV cá nhân
 def trainers():
-    return (db.session.query(User.id, db.func.coalesce(Employee.name, User.email).label("name"))
+    rows = (db.session.query(User.id, User.email, Employee.name)
             .outerjoin(Employee, Employee.user_id == User.id)
             .filter(User.role == UserRole.TRAINER).order_by(User.id).all())
+    return [dict(id=row.id, name=trainer_name(row.email, row.name)) for row in rows]
 
 
 def select_trainer(member, trainer_id):
@@ -72,7 +86,7 @@ def create_workout(trainer, form):
         raise ValueError("Lịch tập này đã được lưu cho hội viên trong ngày đã chọn.")
 
     employee = Employee.query.filter_by(user_id=trainer.id).first()
-    name = employee.name if employee else trainer.email.split("@")[0]
+    name = trainer_name(trainer.email, employee.name if employee else None)
     # Hai cột giờ trong CSDL cũ bắt buộc có giá trị. Hai giờ bằng nhau biểu thị lịch chỉ có ngày.
     workout = Workout(member_code=member.code, trainer=name[:80], day=day, starts=time.min,
                       status="Đã lên lịch", items=items,

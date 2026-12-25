@@ -7,12 +7,14 @@
     {
         "role": "trainer",
         "email": "hlvthang@nptgym.com",
-        "phone": "0000000002"
+        "phone": "0000000002",
+        "name": "HLV_Thắng"
     },
     {
         "role": "trainer",
         "email": "hlvphuc@nptgym.com",
-        "phone": "0000000003"
+        "phone": "0000000003",
+        "name": "HLV_Phúc"
     },
     {
         "role": "receptionist",

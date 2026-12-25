@@ -75,6 +75,23 @@ class TrainingTest(AppTestCase):
             self.assertEqual(db.session.get(Member, "A").trainer_id, self.trainer)
             self.assertEqual(Payment.query.count(), 0)
 
+    def test_trainer_display_names(self):
+        with app.app_context():
+            db.session.get(User, self.trainer).email = "hlvthang@nptgym.com"
+            db.session.get(User, self.other).email = "hlvphuc@nptgym.com"
+            db.session.commit()
+        self.assertEqual(self.book().status_code, 302)
+        self.switch("member")
+        page = self.client.get("/member").text
+        self.assertIn("HLV_Thắng", page)
+        self.assertIn("HLV_Phúc", page)
+        self.assertNotIn("hlvthang@nptgym.com", page)
+        self.assertNotIn("hlvphuc@nptgym.com", page)
+        self.assertEqual(self.choose(self.other).status_code, 200)
+        with app.app_context():
+            self.assertEqual(db.session.get(Member, "A").trainer_id, self.other)
+            self.assertEqual(Workout.query.one().trainer, "HLV_Thắng")
+
     def test_old_schedule(self):
         with app.app_context():
             db.session.add(Workout(member_code="A", day=date(2026, 12, 22), starts=time(10),
