@@ -338,6 +338,9 @@ class LoginTest(AppTestCase):
             create_demo_members()
             original = db.session.get(Member, "HV_901")
             original.user.email = "hv01@nptgym.test"
+            original.user.password_hash = generate_password_hash("123456")
+            another = db.session.get(Member, "HV_911")
+            another.user.email = "nptgym261demo911@gmail.com"
             old_hash = original.user.password_hash
             db.session.commit()
             create_demo_members()
@@ -360,8 +363,39 @@ class LoginTest(AppTestCase):
             self.assertTrue(0 < report["active"] < 95)
             self.assertEqual(Invoice.query.filter_by(payment_id=None).count(), 4)
             self.assertEqual(report["demo_total"], sum(p.amount for p in Payment.query) - 123000)
+            # Đồng bộ cả hai nhóm tài khoản mẫu cũ mà không thay đổi hóa đơn.
+            invoice_count = Invoice.query.count()
+            ids = {m.code: m.user_id for m in Member.query.all()}
+            staff = User.query.filter_by(role=UserRole.ADMIN).one()
+            staff_hash = staff.password_hash
+            staff.email = "nptgymhv911@gmail.com"
+            db.session.commit()
+            runner = app.test_cli_runner()
+            conflict = runner.invoke(args=["seed-demo", "--update-accounts"])
+            self.assertNotEqual(conflict.exit_code, 0)
+            self.assertEqual(original.user.email, "hv01@nptgym.test")
+            self.assertEqual(original.user.password_hash, old_hash)
+            staff.email = "admin@example.org"
+            db.session.commit()
+            result = runner.invoke(args=["seed-demo", "--update-accounts"])
+            self.assertEqual(result.exit_code, 0, result.output)
+            self.assertIn("Cập nhật 2 tài khoản cũ", result.output)
+            self.assertTrue(dao.auth_user("nptgymhv901@gmail.com", "12345678"))
+            self.assertTrue(dao.auth_user("nptgymhv911@gmail.com", "12345678"))
+            self.assertFalse(dao.auth_user("nptgymhv901@gmail.com", "123456"))
+            self.assertFalse(dao.auth_user("hv01@nptgym.test", "123456"))
+            self.assertFalse(dao.auth_user("nptgym261demo911@gmail.com", "12345678"))
+            self.assertEqual(staff.password_hash, staff_hash)
+            self.assertEqual({m.code: m.user_id for m in Member.query.all()}, ids)
+            hashes = {m.user_id: m.user.password_hash for m in Member.query.all()}
+            result = runner.invoke(args=["seed-demo", "--update-accounts"])
+            self.assertEqual(result.exit_code, 0, result.output)
+            self.assertIn("Cập nhật 0 tài khoản cũ", result.output)
+            self.assertEqual({m.user_id: m.user.password_hash for m in Member.query.all()}, hashes)
             create_demo_revenue()
             self.assertEqual(Payment.query.count(), first)
+            self.assertEqual(Invoice.query.count(), invoice_count)
+            self.assertEqual(dao.monthly_report(2026), report)
             demo_id = Invoice.query.filter_by(confirmed_by=Invoice.DEMO).first().payment_id
 
         self.login("cashier@example.org")
