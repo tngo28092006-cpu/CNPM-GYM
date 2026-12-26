@@ -1,6 +1,6 @@
 from datetime import date, datetime, timedelta, timezone
 from werkzeug.security import check_password_hash
-from sqlalchemy import event, inspect
+from sqlalchemy import case, event, extract, func, inspect
 
 from GymApp import db
 from GymApp.models import User, Member, Workout, Payment, TrainingRule, Invoice
@@ -35,7 +35,8 @@ def expiry(start, months, previous_end=None):
 
 # Hạn gói tập
 def membership_end(member):
-    end = db.session.query(db.func.max(Invoice.valid_until)).filter_by(member_code=member.code).scalar()
+    end = db.session.query(func.max(Invoice.valid_until)).filter(
+        Invoice.member_code == member.code, Invoice.payment_id.is_not(None)).scalar()
     return end or expiry(member.registered, member.months)
 
 
@@ -76,26 +77,37 @@ def monthly_report(year):
     today = today_vn()
     first = date(year, 1, 1)
     last = min(date(year, 12, 31), today)
-    labels = [f"T{n}" for n in range(1, 13)]
     registrations = [0] * 12
     revenue = [0] * 12
-    active = 0
-    ends = dict(db.session.query(Invoice.member_code, db.func.max(Invoice.valid_until))
-                .group_by(Invoice.member_code).all())
-    for code, start, months in db.session.query(Member.code, Member.registered, Member.months):
-        if first <= start <= last:
-            registrations[start.month - 1] += 1
-        if start <= today < (ends.get(code) or expiry(start, months)):
-            active += 1
 
-    demo_total = 0
-    payments = db.session.query(Payment.paid_on, Payment.amount, Invoice.confirmed_by).outerjoin(
+    month = extract("month", Member.registered)
+    rows = db.session.query(month, func.count(Member.code)).filter(
+        Member.registered.between(first, last)).group_by(month).all()
+    for number, count in rows:
+        registrations[int(number) - 1] = count
+
+    month = extract("month", Payment.paid_on)
+    demo_amount = case((Invoice.confirmed_by == Invoice.DEMO, Payment.amount), else_=0)
+    rows = db.session.query(month, func.sum(Payment.amount), func.sum(demo_amount)).outerjoin(
         Invoice, Invoice.payment_id == Payment.id
-    ).filter(Payment.paid_on.between(first, last))
-    for day, amount, confirmed_by in payments:
-        revenue[day.month - 1] += amount
-        if confirmed_by == Invoice.DEMO:
-            demo_total += amount
+    ).filter(Payment.paid_on.between(first, last)).group_by(month).all()
+    demo_total = 0
+    for number, amount, sample in rows:
+        revenue[int(number) - 1] = int(amount)
+        demo_total += int(sample)
 
-    return dict(labels=labels, registrations=registrations, revenue=revenue,
-                active=active, demo_total=demo_total)
+    # Hạn gói từ hóa đơn đã thu; hồ sơ cũ chưa có hóa đơn tính 30 ngày/tháng.
+    ends = db.session.query(Invoice.member_code, func.max(Invoice.valid_until).label("end")).filter(
+        Invoice.payment_id.is_not(None)).group_by(Invoice.member_code).subquery()
+    if db.engine.dialect.name == "sqlite":
+        elapsed = func.julianday(today) - func.julianday(Member.registered)
+    else:
+        elapsed = func.datediff(today, Member.registered)
+    active = db.session.query(func.count(Member.code)).outerjoin(
+        ends, ends.c.member_code == Member.code).filter(
+        Member.registered <= today,
+        db.or_(ends.c.end > today, db.and_(ends.c.end.is_(None), elapsed < Member.months * 30))
+    ).scalar()
+
+    return dict(labels=[f"T{n}" for n in range(1, 13)], registrations=registrations,
+                revenue=revenue, active=active, demo_total=demo_total)

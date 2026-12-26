@@ -1,14 +1,4 @@
 // Điều hướng
-function openLegacyLink() {
-  const section = location.hash.slice(1);
-  for (const link of document.querySelectorAll("nav a")) {
-    if (section && link.search === "?section=" + section) {
-      location.replace(link.href);
-    }
-  }
-}
-openLegacyLink();
-window.addEventListener("hashchange", openLegacyLink);
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) location.reload();
 });

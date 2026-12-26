@@ -5,7 +5,7 @@ from flask_login import current_user
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from GymApp import dao, db
-from GymApp.models import Exercise, Member, Plan, TrainingRule, WorkoutExercise
+from GymApp.models import Exercise, Member, Plan, TrainingRule, User, UserRole, WorkoutExercise
 
 
 # QTV
@@ -14,6 +14,7 @@ SECTIONS = {
     "plans": ("Gói tập", "credit-card", "Cập nhật giá theo thời hạn gói tập."),
     "moves": ("Bài tập", "activity", "Thêm, sửa hoặc xóa bài tập trong danh mục."),
     "rules": ("Quy định", "calendar-week", "Giới hạn số ngày tập mỗi tuần của hội viên."),
+    "passwords": ("Mật khẩu hội viên", "key", "Cấp lại mật khẩu khi hội viên quên mật khẩu."),
 }
 
 HEADERS = {
@@ -57,6 +58,9 @@ def admin_page():
 
     if section == "rules":
         return render_template("admin/index.html", **context, max_days=TrainingRule.weekly_limit())
+
+    if section == "passwords":
+        return render_template("admin/index.html", **context)
 
     rows = records(section)
     columns = (2, 4) if section == "moves" else (2,)
@@ -137,3 +141,21 @@ def change(section, form):
                 raise ValueError("Trạng thái không hợp lệ.")
     else:
         raise ValueError("Mục không hợp lệ.")
+
+
+# Cấp lại mật khẩu hội viên
+def reset_member_password(form):
+    if not check_password_hash(current_user.password_hash, form.get("current", "")):
+        raise ValueError("Mật khẩu quản trị viên không đúng.")
+    key = text(form, "member", 128)
+    member = Member.query.join(User, Member.user_id == User.id).filter(
+        User.role == UserRole.MEMBER,
+        db.or_(Member.code == key.upper(), User.email == key.lower(), User.phone == key)
+    ).first()
+    if not member:
+        raise ValueError("Không tìm thấy tài khoản hội viên.")
+    password = form.get("password", "")
+    if not password.strip() or not 8 <= len(password) <= 128 or password != form.get("confirm"):
+        raise ValueError("Mật khẩu cần 8–128 ký tự và xác nhận trùng khớp.")
+    member.user.password_hash = generate_password_hash(password)
+    return member

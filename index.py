@@ -95,6 +95,18 @@ def login_view():
     return render_template("auth/login.html", error=error)
 
 
+# Gửi xác nhận sau khi đã lưu tài khoản
+def registration_notice(member, has_plan):
+    message = f"Đăng ký thành công. Mã hội viên của bạn là {member.code}."
+    if has_plan:
+        message += " Vui lòng thanh toán tại quầy lễ tân để kích hoạt gói tập."
+    flash(message, "success")
+    if send_registration(member.user.email, message):
+        flash("Đã gửi email xác nhận đăng ký.", "success")
+    else:
+        flash("Tài khoản đã được lưu, nhưng chưa gửi được email xác nhận.", "warning")
+
+
 # Đăng ký hội viên trực tuyến
 @app.route("/register", methods=["GET", "POST"])
 def register_view():
@@ -116,11 +128,7 @@ def register_view():
             db.session.rollback()
             error = "Email hoặc số điện thoại đã được sử dụng."
         else:
-            message = f"Đăng ký thành công. Mã hội viên của bạn là {member.code}."
-            if plan_code:
-                message += " Vui lòng thanh toán tại quầy lễ tân để kích hoạt gói tập."
-            flash(message, "success")
-            send_registration(request.form["email"].strip().lower(), message)
+            registration_notice(member, bool(plan_code))
             return redirect(url_for("login_view"))
 
     return render_template("auth/register.html", error=error, today=dao.today_vn(),
@@ -153,6 +161,21 @@ def manage(section):
         db.session.rollback()
         return {"error": "Mã bài tập, email hoặc số điện thoại đã tồn tại."}, 409
     return {"ok": True}
+
+
+@app.post("/admin/member-password")
+@login_required
+def reset_member_password():
+    if current_user.role != UserRole.ADMIN:
+        abort(403)
+    try:
+        member = admin_panel.reset_member_password(request.form)
+        db.session.commit()
+        flash(f"Đã cấp lại mật khẩu cho {member.name} ({member.code}).", "success")
+    except ValueError as error:
+        db.session.rollback()
+        flash(str(error), "danger")
+    return redirect(url_for("admin", section="passwords"))
 
 
 @app.cli.command("init-db")
@@ -212,6 +235,8 @@ def reception():
             invoice = billing.create_invoice(member, request.form.get("plan", ""))
             db.session.commit()
             flash(f"Đã lập phiếu cho {invoice.member_name} ({invoice.member_code}).", "success")
+            if request.form.get("action") == "register":
+                registration_notice(member, True)
             return redirect(url_for("reception"))
         except ValueError as error:
             db.session.rollback()
@@ -291,9 +316,10 @@ def member_home():
 
     end = dao.membership_end(member)
     pending = Invoice.query.filter_by(pending_code=member.code).first()
+    plans, prices = billing.plan_options(member) if not pending else ([], {})
     return render_template("training/member.html", role="Hội viên", member=member, end=end,
                            active=member.registered <= dao.today_vn() < end, pending=pending,
-                           plans=Plan.query.order_by(Plan.months).all() if not pending else [],
+                           plans=plans, prices=prices,
                            trainers=training.trainers(),
                            workouts=training.schedule(current_user, member.code),
                            password_error=password_error), 400 if password_error else 200

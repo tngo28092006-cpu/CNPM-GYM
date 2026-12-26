@@ -10,14 +10,7 @@
             <tbody>
                 {% for w, name in workouts %}
                 <tr>
-                    <td data-label="Ngày tập">
-                        <div>
-                            {{ w.day.strftime('%d/%m/%Y') }}
-                            {% if not w.detail or w.starts != w.detail.ends %}
-                                <small class="d-block">{{ w.starts.strftime('%H:%M') }}{% if w.detail %} – {{ w.detail.ends.strftime('%H:%M') }}{% endif %}</small>
-                            {% endif %}
-                        </div>
-                    </td>
+                    <td data-label="Ngày tập">{{ w.day.strftime('%d/%m/%Y') }}</td>
                     <td data-label="{{ person }}">
                         {{ name ~ ' · ' ~ w.member_code if role == 'Huấn luyện viên' else w.trainer }}
                     </td>

@@ -1,9 +1,9 @@
 import json
-from datetime import date, time
+from datetime import date
 
 from GymApp import ROOT, dao, db
 from GymApp.models import (Employee, Exercise, Member, User, UserRole,
-                           Workout, WorkoutDetail, WorkoutExercise)
+                           Workout, WorkoutExercise)
 
 
 # Tên hiển thị của HLV
@@ -76,11 +76,8 @@ def create_workout(trainer, form):
 
     items = workout_items(form)
     # Chặn lưu lặp cùng nội dung, vẫn cho phép nhiều buổi khác nhau trong ngày.
-    existing = (Workout.query.join(WorkoutDetail)
-                .filter(Workout.member_code == member.code, Workout.day == day,
-                        Workout.status != "Đã hủy", WorkoutDetail.trainer_id == trainer.id,
-                        Workout.starts == WorkoutDetail.ends)
-                .with_for_update().all())
+    existing = (Workout.query.filter_by(member_code=member.code, day=day, trainer_id=trainer.id)
+                .filter(Workout.status != "Đã hủy").with_for_update().all())
 
     def exercises(rows):
         return [(item.exercise_code, item.sets, item.reps) for item in rows]
@@ -90,19 +87,17 @@ def create_workout(trainer, form):
 
     employee = Employee.query.filter_by(user_id=trainer.id).first()
     name = trainer_name(trainer.email, employee.name if employee else None)
-    # Hai cột giờ trong CSDL cũ bắt buộc có giá trị. Hai giờ bằng nhau biểu thị lịch chỉ có ngày.
-    workout = Workout(member_code=member.code, trainer=name[:80], day=day, starts=time.min,
-                      status="Đã lên lịch", items=items,
-                      detail=WorkoutDetail(trainer_id=trainer.id, ends=time.min))
+    workout = Workout(member_code=member.code, trainer=name[:80], trainer_id=trainer.id,
+                      day=day, status="Đã lên lịch", items=items)
     db.session.add(workout)
 
 
 # Lịch của từng tài khoản
 def schedule(user, member_code=None):
     rows = (db.session.query(Workout, Member.name).join(Member)
-            .options(db.joinedload(Workout.detail), db.selectinload(Workout.items)))
+            .options(db.selectinload(Workout.items)))
     if user.role == UserRole.TRAINER:
-        rows = rows.join(WorkoutDetail).filter(WorkoutDetail.trainer_id == user.id)
+        rows = rows.filter(Workout.trainer_id == user.id)
     else:
         rows = rows.filter(Workout.member_code == member_code)
     return rows.order_by(Workout.day < dao.today_vn(), Workout.day, Workout.id).all()

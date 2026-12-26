@@ -3,6 +3,7 @@ import re
 import unittest
 
 os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["SMTP_HOST"] = ""  # Kiểm thử không gửi email thật.
 from index import app
 from GymApp import db
 from werkzeug.security import generate_password_hash
@@ -98,7 +99,7 @@ class LoginTest(AppTestCase):
 
     def test_admin_scope(self):
         self.login("admin@example.org")
-        for section in ["stats", "plans", "moves", "rules"]:
+        for section in ["stats", "plans", "moves", "rules", "passwords"]:
             self.assertEqual(self.client.get("/admin?section=" + section).status_code, 200)
         token = self.token("/admin")
         for section in ["members", "staff", "trainers", "schedule", "cashiers"]:
@@ -107,6 +108,43 @@ class LoginTest(AppTestCase):
             self.assertEqual(result.status_code, 404)
         self.assertEqual(self.client.post("/admin/members", data=dict(csrf_token=token)).status_code, 404)
         self.assertEqual(self.client.get("/admin/data").status_code, 404)
+
+    def test_reset_member_password(self):
+        from datetime import date
+        from GymApp import dao
+        from GymApp.models import Member
+        with app.app_context():
+            user = User.query.filter_by(role=UserRole.MEMBER).one()
+            db.session.add(Member(code="HV_900", name="An", phone=user.phone, user=user,
+                                  registered=date(2026, 12, 1), months=0))
+            db.session.commit()
+        self.login("admin@example.org")
+        path = "/admin/member-password"
+        form = dict(csrf_token=self.token("/admin?section=passwords"), member="HV_900",
+                    current="example123", password="newpass123", confirm="newpass123")
+        for changes in (dict(current="wrong"), dict(confirm="different"), dict(member="trainer@example.org"),
+                        dict(password="        ", confirm="        ")):
+            self.client.post(path, data={**form, **changes}, follow_redirects=True)
+            with app.app_context():
+                self.assertTrue(dao.auth_user("member@example.org", "example123"))
+        self.assertIn("Đã cấp lại mật khẩu", self.client.post(path, data=form, follow_redirects=True).text)
+        with app.app_context():
+            self.assertTrue(dao.auth_user("member@example.org", "newpass123"))
+            self.assertFalse(dao.auth_user("member@example.org", "example123"))
+            self.assertTrue(dao.auth_user("trainer@example.org", "example123"))
+        self.client.post("/logout", data=dict(csrf_token=self.token("/admin")))
+        self.login("receptionist@example.org")
+        form["csrf_token"] = self.token("/reception")
+        self.assertEqual(self.client.post(path, data=form).status_code, 403)
+
+    def test_seed_default_uses_json(self):
+        from unittest.mock import patch
+        with patch("GymApp.services.demo.create_demo_members") as members, patch(
+                "GymApp.services.demo.create_demo_revenue") as revenue:
+            result = app.test_cli_runner().invoke(args=["seed-demo"])
+            self.assertEqual(result.exit_code, 0, result.output)
+            members.assert_called_once_with(update_accounts=False)
+            revenue.assert_called_once()
 
     def test_statistics(self):
         from datetime import date
@@ -176,7 +214,7 @@ class LoginTest(AppTestCase):
             self.assertEqual(sum(p.amount for p in Payment.query), 1500000)
 
     def test_weekly_limit(self):
-        from datetime import date, time
+        from datetime import date
         from GymApp.models import Member, TrainingRule, Workout
         self.login("admin@example.org")
         token = self.token("/admin")
@@ -188,16 +226,16 @@ class LoginTest(AppTestCase):
                                   registered=date(2026, 1, 1), months=12))
             db.session.commit()
 
-            def book(day, hour, status="Đã xác nhận"):
+            def book(day, status="Đã xác nhận"):
                 db.session.add(Workout(member_code="A", day=date(2026, 1, day),
-                                       starts=time(hour), trainer="B", status=status))
+                                       trainer="B", status=status))
 
-            book(5, 8)
-            book(5, 9)
-            book(6, 10, "Đã hủy")
-            book(12, 8)
+            book(5)
+            book(5)
+            book(6, "Đã hủy")
+            book(12)
             db.session.commit()
-            book(11, 8)
+            book(11)
             with self.assertRaises(ValueError):
                 db.session.commit()
             db.session.rollback()

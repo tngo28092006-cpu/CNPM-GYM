@@ -552,7 +552,3 @@ aside .nav-link.active, .btn-primary, .nav-pills .nav-link.active {
     min-height: 220px;
   }
 }
-@media print {
-  .layout { display: block; background: white; }
-  .dash .card { border: 0; box-shadow: none; }
-}

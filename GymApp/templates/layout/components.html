@@ -45,12 +45,12 @@
                                {% if required %}required{% endif %}></label>
 {% endmacro %}
 
-{% macro plan_select(plans, optional=false) %}
+{% macro plan_select(plans, optional=false, prices=none) %}
 <select class="form-select" id="plan" name="plan" {% if not optional %}required{% endif %}>
     <option value="">{{ 'Chọn gói sau' if optional else 'Chọn gói tập' }}</option>
     {% for plan in plans %}
         <option value="{{ plan.code }}" {% if request.form.get('plan') == plan.code %}selected{% endif %}>
-            {{ plan.months }} tháng · {{ plan.price|money }} · {{ plan.name }}
+            {{ plan.months }} tháng · {{ (prices.get(plan.code, plan.price) if prices else plan.price)|money }} · {{ plan.name }}{% if prices and plan.code in prices %} (nâng cấp){% endif %}
         </option>
     {% endfor %}
 </select>

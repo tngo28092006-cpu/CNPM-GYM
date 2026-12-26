@@ -5,7 +5,7 @@
 {% block body %}
 <a class="visually-hidden-focusable btn btn-light" href="#content">Đến nội dung</a>
 <div class="layout">
-    <aside id="navigation" class="d-print-none">
+    <aside id="navigation">
         <b class="brand">NPT<span>GYM</span></b>
         <nav class="nav nav-pills flex-column" aria-label="{{ role }}">
             <small>Điều hướng</small>
@@ -24,7 +24,7 @@
     </aside>
     <button id="shade" aria-label="Đóng menu" tabindex="-1"></button>
     <div class="workspace">
-        <header class="navbar flex-nowrap bg-body sticky-top border-bottom d-print-none">
+        <header class="navbar flex-nowrap bg-body sticky-top border-bottom">
             <button class="btn" id="menu" aria-controls="navigation" aria-label="Menu">
                 <i class="bi bi-list" aria-hidden="true"></i>
             </button>
@@ -45,7 +45,7 @@
             {% for category, message in get_flashed_messages(with_categories=true) %}
                 <div role="alert" class="alert alert-{{ category }}">{{ message }}</div>
             {% endfor %}
-            <div class="heading mb-4 d-flex align-items-center justify-content-between gap-2 d-print-none">
+            <div class="heading mb-4 d-flex align-items-center justify-content-between gap-2">
                 <div>
                     <h1>{{ label }}</h1>
                     <span id="subtitle" class="text-body-secondary">{{ subtitle }}</span>

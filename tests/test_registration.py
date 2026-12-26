@@ -96,7 +96,9 @@ class RegistrationTest(AppTestCase):
                 SMTP_USER="gym@example.org", SMTP_PASSWORD="test-only")
     @patch("GymApp.services.mail.smtplib.SMTP")
     def test_confirmation_email(self, smtp):
-        self.assertIn("Đăng ký thành công", self.register().text)
+        response = self.register()
+        self.assertIn("Đăng ký thành công", response.text)
+        self.assertIn("Đã gửi email xác nhận", response.text)
         server = smtp.return_value
         server.starttls.assert_called_once()
         server.send_message.assert_called_once()
@@ -107,5 +109,25 @@ class RegistrationTest(AppTestCase):
         smtp.side_effect = OSError("offline")
         response = self.register(email="new@example.org", phone="0981111111")
         self.assertIn("Đăng ký thành công", response.text)
+        self.assertIn("chưa gửi được email xác nhận", response.text)
         with app.app_context():
             self.assertEqual(Member.query.count(), 2)
+
+
+    @patch.dict(os.environ, SMTP_HOST="smtp.example.org", SMTP_PORT="587",
+                SMTP_USER="gym@example.org", SMTP_PASSWORD="test-only")
+    @patch("GymApp.services.mail.smtplib.SMTP")
+    def test_counter_email(self, smtp):
+        self.login("receptionist@example.org")
+        form = {**self.form, "csrf_token": self.token("/reception"),
+                "action": "register", "plan": "GT_01"}
+        self.client.post("/reception", data={**form, "plan": "bad"})
+        smtp.assert_not_called()
+        response = self.client.post("/reception", data=form, follow_redirects=True)
+        self.assertIn("Đã gửi email xác nhận", response.text)
+        mail = smtp.return_value.send_message.call_args.args[0]
+        self.assertEqual(mail["To"], "an@example.org")
+        self.assertIn("HV_", mail.get_content())
+        self.assertNotIn(self.form["password"], mail.get_content())
+        self.client.post("/reception", data=form)
+        smtp.assert_called_once()

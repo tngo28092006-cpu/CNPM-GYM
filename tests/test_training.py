@@ -1,11 +1,11 @@
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch
 
 from tests.test_auth import AppTestCase
 from index import app
 from GymApp import db
 from GymApp.models import (Member, Payment, TrainingRule, User,
-                           UserRole, Workout, WorkoutDetail, WorkoutExercise, init_catalog)
+                           UserRole, Workout, WorkoutExercise, init_catalog)
 
 
 class TrainingTest(AppTestCase):
@@ -112,13 +112,13 @@ class TrainingTest(AppTestCase):
 
     def test_old_schedule(self):
         with app.app_context():
-            db.session.add(Workout(member_code="A", day=date(2026, 12, 22), starts=time(10),
-                                   trainer="An", status="Đã lên lịch",
-                                   detail=WorkoutDetail(trainer_id=self.trainer, ends=time(11))))
+            db.session.add(Workout(member_code="A", day=date(2026, 12, 22),
+                                   trainer="An", status="Đã lên lịch", trainer_id=self.trainer))
             db.session.commit()
         self.assertEqual(self.book().status_code, 302)
         page = self.client.get("/trainer").text
-        self.assertIn("10:00 – 11:00", page)
+        self.assertIn("22/12/2026", page)
+        self.assertNotIn("10:00", page)
         self.assertNotIn("00:00", page)
 
     def test_same_day(self):
@@ -156,7 +156,7 @@ class TrainingTest(AppTestCase):
         self.assertEqual(self.book().status_code, 302)
         self.assertIn("tối đa 1 ngày", self.book(day="2026-12-22").text)
         with app.app_context():
-            self.assertEqual(WorkoutDetail.query.count(), 1)
+            self.assertEqual(Workout.query.count(), 1)
             self.assertEqual(WorkoutExercise.query.count(), 2)
             Workout.query.one().status = "Đã hủy"
             db.session.commit()

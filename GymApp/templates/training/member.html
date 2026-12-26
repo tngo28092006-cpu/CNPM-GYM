@@ -56,7 +56,7 @@
             {% if pending %}
                 <h2 class="panel-title"><i class="bi bi-receipt"></i>Chờ thanh toán</h2>
                 <div class="d-flex flex-wrap justify-content-between gap-2">
-                    <span>{{ pending.plan_name }} · {{ pending.months }} tháng</span>
+                    <span>{{ pending.plan_name }} · {{ pending.months }} tháng{% if pending.upgrade_from_id %} · Nâng cấp{% endif %}</span>
                     <strong>{{ pending.amount|money }}</strong>
                 </div>
                 <small class="mt-2">Vui lòng thanh toán tại quầy lễ tân.</small>
@@ -67,10 +67,10 @@
                 </h2>
                 <form method="post" action="{{ url_for('register_plan') }}" class="d-flex flex-column flex-sm-row gap-2">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    {{ plan_select(plans) }}
+                    {{ plan_select(plans, prices=prices) }}
                     <button class="btn btn-primary flex-shrink-0">{{ 'Gia hạn' if active else 'Đăng ký' }}</button>
                 </form>
-                <small class="mt-2">Thanh toán tại quầy lễ tân.{% if active %} Gói mới sẽ nối tiếp gói hiện tại.{% endif %}</small>
+                <small class="mt-2">Thanh toán tại quầy lễ tân.{% if active %} Nâng cấp trong 3 ngày chỉ thanh toán phần chênh lệch. Các gói gia hạn khác sẽ nối tiếp gói hiện tại.{% endif %}</small>
             {% endif %}
         </section>
     </div>

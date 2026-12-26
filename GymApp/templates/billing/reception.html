@@ -61,7 +61,7 @@
                         <label class="w-100 mb-3">Mã hội viên hoặc số điện thoại
                             <input class="form-control" name="member" required value="{{ request.form.get('member','') }}">
                         </label>
-                        <p class="text-body-secondary">Nếu gói hiện tại còn hạn, gói mới sẽ nối tiếp khi gói cũ hết hạn.</p>
+                        <p class="text-body-secondary">Khi còn hạn, chỉ được chọn gói bằng hoặc cao hơn. Nâng cấp trong 3 ngày chỉ thu phần chênh lệch; các trường hợp khác gia hạn nối tiếp.</p>
                     {% endif %}
                     <label class="w-100 mb-4">Gói tập
                         <select class="form-select" name="plan" required>
@@ -90,7 +90,7 @@
                     </div>
                     <small>{{ item.member_code }} · {{ item.member.phone }} · {{ item.created.strftime('%d/%m/%Y') }}</small>
                     <div class="d-flex align-items-center flex-wrap gap-2 justify-content-between mt-2">
-                        <span>{{ item.plan_name }} · {{ item.months }} tháng</span>
+                        <span>{{ item.plan_name }} · {{ item.months }} tháng{% if item.upgrade_from_id %} · Nâng cấp{% endif %}</span>
                         <button class="btn btn-outline-primary" data-bs-toggle="modal"
                                 data-bs-target="#confirm{{ item.id }}">Xác nhận thanh toán</button>
                     </div>

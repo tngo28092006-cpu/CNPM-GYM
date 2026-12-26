@@ -8,6 +8,7 @@ from werkzeug.security import generate_password_hash
 from flask_login import UserMixin
 
 from GymApp import ROOT, create_app, db, init_mysql
+from GymApp.services.upgrade_db import needs_upgrade
 
 
 # Phân quyền
@@ -61,9 +62,8 @@ class Workout(db.Model):
     member_code = db.Column(db.ForeignKey("gym_members.code"), nullable=False)
     trainer = db.Column(db.String(80), nullable=False)
     day = db.Column(db.Date, nullable=False, index=True)
-    starts = db.Column(db.Time, nullable=False)
+    trainer_id = db.Column(db.ForeignKey("gym_users.id"), index=True)
     status = db.Column(db.String(32), nullable=False)
-    detail = db.relationship("WorkoutDetail", uselist=False, cascade="all, delete-orphan")
     items = db.relationship("WorkoutExercise", order_by="WorkoutExercise.id", cascade="all, delete-orphan")
 
 
@@ -137,16 +137,10 @@ class Invoice(db.Model):
     payment_id = db.Column(db.ForeignKey("gym_payments.id"), unique=True)
     confirmed_by = db.Column(db.String(128))
     valid_until = db.Column(db.Date)
+    # Hóa đơn gói cũ nếu nâng cấp bằng phần tiền chênh lệch.
+    upgrade_from_id = db.Column(db.ForeignKey("gym_invoices.id"), index=True)
     # Chỉ một phiếu chờ cho mỗi hội viên, đặt NULL khi đã thu tiền.
     pending_code = db.Column(db.String(32), unique=True)
-
-
-# Lưu HLV của từng buổi để lịch cũ không đổi khi hội viên chọn HLV khác
-class WorkoutDetail(db.Model):
-    __tablename__ = "gym_workout_details"
-    workout_id = db.Column(db.ForeignKey("gym_workouts.id"), primary_key=True)
-    trainer_id = db.Column(db.ForeignKey("gym_users.id"), nullable=False, index=True)
-    ends = db.Column(db.Time, nullable=False)
 
 
 # Bài tập trong buổi
@@ -218,7 +212,9 @@ def create_users():
 def init_db():
     tables = inspect(db.engine).get_table_names()
     if "gym_member_info" in tables or "gym_member_trainers" in tables:
-        raise click.ClickException("Dừng Flask và chạy python -m GymApp.services.merge_members trước.")
+        raise click.ClickException("CSDL hội viên còn cấu trúc cũ. Gộp hội viên bằng phiên bản trước khi nâng cấp.")
+    if needs_upgrade(db.engine):
+        raise click.ClickException("Dừng Flask và chạy python -m GymApp.services.upgrade_db trước.")
     db.create_all()
     init_catalog()
 

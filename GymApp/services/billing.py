@@ -1,4 +1,5 @@
 import re
+from datetime import timedelta
 
 from werkzeug.security import generate_password_hash
 
@@ -45,6 +46,45 @@ def register_member(form):
     return member
 
 
+# Nâng cấp trong 3 ngày tính từ thanh toán gói đang tập
+def upgrade_offer(member):
+    today = dao.today_vn()
+    latest = (Invoice.query.join(Payment, Invoice.payment_id == Payment.id)
+              .filter(Invoice.member_code == member.code)
+              .order_by(Payment.paid_on.desc(), Payment.id.desc()).first())
+    if not latest or not latest.valid_until:
+        return None, 0
+
+    start = latest.valid_until - timedelta(days=latest.months * 30)
+    if not start <= today < latest.valid_until:
+        return None, 0
+
+    # Nếu đã nâng cấp một lần, cộng toàn bộ tiền đã trả cho gói này.
+    original = latest
+    credit = original.amount
+    while original.upgrade_from_id:
+        original = db.session.get(Invoice, original.upgrade_from_id)
+        if not original or original.member_code != member.code or not original.payment_id:
+            return None, 0
+        credit += original.amount
+
+    paid = db.session.get(Payment, original.payment_id).paid_on
+    if not 0 <= (today - paid).days <= 3:
+        return None, 0
+    return latest, credit
+
+
+# Các gói hội viên được đăng ký và số tiền dự kiến phải trả
+def plan_options(member):
+    plans = Plan.query.order_by(Plan.months).all()
+    if dao.today_vn() < dao.membership_end(member):
+        plans = [plan for plan in plans if plan.months >= member.months]
+    previous, credit = upgrade_offer(member)
+    prices = {plan.code: max(0, plan.price - credit)
+              for plan in plans if previous and plan.months > previous.months}
+    return plans, prices
+
+
 # Lập phiếu theo giá trong bảng gói tập
 def create_invoice(member, plan_code):
     if not member:
@@ -55,9 +95,16 @@ def create_invoice(member, plan_code):
     if Invoice.query.filter_by(pending_code=member.code).first():
         raise ValueError("Hội viên đã có phiếu chờ thanh toán.")
 
+    if dao.today_vn() < dao.membership_end(member) and plan.months < member.months:
+        raise ValueError("Không được đăng ký gói thấp hơn khi gói hiện tại còn hạn.")
+
+    previous, credit = upgrade_offer(member)
+    upgrading = previous is not None and plan.months > previous.months
     invoice = Invoice(member_code=member.code, member_name=member.name,
                       pending_code=member.code, created=dao.today_vn(),
-                      plan_name=plan.name, months=plan.months, amount=plan.price)
+                      plan_name=plan.name, months=plan.months,
+                      amount=max(0, plan.price - credit) if upgrading else plan.price,
+                      upgrade_from_id=previous.id if upgrading else None)
     db.session.add(invoice)
     return invoice
 
@@ -70,7 +117,14 @@ def confirm_payment(invoice_id, receptionist):
 
     today = dao.today_vn()
     member = invoice.member
-    end = dao.expiry(today, invoice.months, dao.membership_end(member))
+    if invoice.upgrade_from_id:
+        previous = db.session.get(Invoice, invoice.upgrade_from_id)
+        if not previous or previous.member_code != member.code or not previous.payment_id or not previous.valid_until:
+            raise ValueError("Không tìm thấy gói tập được nâng cấp.")
+        start = previous.valid_until - timedelta(days=previous.months * 30)
+        end = dao.expiry(start, invoice.months)
+    else:
+        end = dao.expiry(today, invoice.months, dao.membership_end(member))
     payment = Payment(member_code=member.code, amount=invoice.amount, paid_on=today)
     db.session.add(payment)
     db.session.flush()
@@ -92,10 +146,17 @@ def update_expiry():
         Payment, Invoice.payment_id == Payment.id
     ).order_by(Invoice.member_code, Payment.paid_on, Payment.id)
     ends = {}
+    invoice_ends = {}
     changed = 0
     for invoice, paid_on in rows:
         code = invoice.member_code
-        ends[code] = dao.expiry(paid_on, invoice.months, ends.get(code))
+        if invoice.upgrade_from_id:
+            previous = db.session.get(Invoice, invoice.upgrade_from_id)
+            start = invoice_ends[previous.id] - timedelta(days=previous.months * 30)
+            ends[code] = dao.expiry(start, invoice.months)
+        else:
+            ends[code] = dao.expiry(paid_on, invoice.months, ends.get(code))
+        invoice_ends[invoice.id] = ends[code]
         if invoice.valid_until != ends[code]:
             invoice.valid_until = ends[code]
             changed += 1

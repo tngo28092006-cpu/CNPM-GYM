@@ -11,6 +11,7 @@
        {{ payment.member_code or '' }}</p>
     {% if invoice %}
         <p>Gói tập <strong>{{ invoice.plan_name }} · {{ invoice.months }} tháng</strong></p>
+        {% if invoice.upgrade_from_id %}<p>Thanh toán phần chênh lệch nâng cấp gói tập.</p>{% endif %}
         <p>Ngày hết hạn {{ invoice.valid_until.strftime('%d/%m/%Y') }}</p>
         {% if not invoice.is_demo %}
             <p class="text-break">Lễ tân xác nhận · {{ invoice.confirmed_by }}</p>
@@ -21,6 +22,6 @@
     <div class="border-top py-3 d-flex justify-content-between align-items-center">
         Tổng đã thu <strong class="fs-4">{{ payment.amount|money }}</strong>
     </div>
-    <a href="{{ url_for('cashier') }}" class="btn btn-outline-secondary align-self-start d-print-none">Lịch sử</a>
+    <a href="{{ url_for('cashier') }}" class="btn btn-outline-secondary align-self-start">Lịch sử</a>
 </article>
 {% endblock %}

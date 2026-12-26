@@ -1,6 +1,6 @@
 """Dữ liệu minh họa, chỉ nạp khi được yêu cầu."""
 import json
-from datetime import date, time, timedelta
+from datetime import date
 
 import click
 from flask.cli import with_appcontext
@@ -8,7 +8,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from GymApp import ROOT, db
 from GymApp.dao import expiry, today_vn
-from GymApp.models import Invoice, Member, Payment, Plan, User, UserRole, Workout, init_db
+from GymApp.models import Invoice, Member, Payment, Plan, User, UserRole, init_db
 from GymApp.services.admin import money
 
 MEMBERS = ROOT / "GymApp/data/member.json"
@@ -113,29 +113,6 @@ def create_demo_revenue():
     click.echo(f"Đã thêm {count} hóa đơn mẫu, tổng {money(total)}.")
 
 
-# Dữ liệu mẫu
-def create_sample_data():
-    if Member.query.first() or Workout.query.first() or Payment.query.first():
-        raise ValueError("Đã có dữ liệu. Không thêm mẫu.")
-    today = today_vn()
-    names = ["Nguyễn An", "Trần Bình", "Lê Chi", "Phạm Duy", "Võ Hà", "Đỗ Khánh",
-             "Bùi Linh", "Đặng Minh"]
-    for i in range(248):
-        number = 248 - i
-        m = Member(code=f"HV_{number:03}", name=names[i] if i < len(names) else f"Hội viên {number:03}",
-                   phone=f"0900000{number:03}", months=(3, 6, 1, 12)[i % 4],
-                   registered=today - timedelta(days=i % 25 if i < 196 else 400))
-        if i < 12:
-            m.sessions.append(Workout(day=today, starts=time(8+i),
-                                      trainer=("Minh Khang", "Thanh Mai")[i % 2],
-                                      status="Đã xác nhận"))
-        db.session.add(m)
-    for i, amount in enumerate([500000, 1200000, 2000000, 3500000, 500000, 1200000, 500000]):
-        db.session.add(Payment(paid_on=today-timedelta(days=i), amount=amount,
-                               member_code=f"HV_{248-i}"))
-    db.session.commit()
-
-
 @click.command("seed-demo")
 @click.option("--members", is_flag=True, help="Thêm hội viên từ member.json.")
 @click.option("--revenue", is_flag=True, help="Thêm doanh thu cho hội viên mẫu.")
@@ -144,14 +121,9 @@ def create_sample_data():
 def seed_demo(members, revenue, update_accounts):
     """Nạp dữ liệu thử nghiệm."""
     init_db()
+    if not (members or revenue or update_accounts):
+        members = revenue = True
     if members or update_accounts:
         create_demo_members(update_accounts=update_accounts)
     if revenue:
         create_demo_revenue()
-    if members or revenue or update_accounts:
-        return
-    try:
-        create_sample_data()
-    except ValueError as error:
-        raise click.ClickException(str(error)) from error
-    click.echo("Đã thêm dữ liệu mẫu gồm 248 hội viên.")
