@@ -129,21 +129,6 @@ def manage(section):
     return {"ok": True}
 
 
-@app.post("/admin/member-password")
-@login_required
-def reset_member_password():
-    if current_user.role != UserRole.ADMIN:
-        abort(403)
-    try:
-        member = admin_panel.reset_member_password(request.form)
-        db.session.commit()
-        flash(f"Đã cấp lại mật khẩu cho {member.name} ({member.code}).", "success")
-    except ValueError as error:
-        db.session.rollback()
-        flash(str(error), "danger")
-    return redirect(url_for("admin", section="passwords"))
-
-
 # Quy định tập luyện
 @app.post("/admin/rules")
 @login_required

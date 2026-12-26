@@ -44,27 +44,10 @@
                 <input class="form-check-input" type="checkbox" name="remember">
                 Ghi nhớ đăng nhập
             </label>
-            <button class="btn btn-link p-0"
-                    type="button"
-                    data-bs-toggle="modal" data-bs-target="#forgot-password">Quên mật khẩu?</button>
         </div>
     </div>
     <div class="signup text-center mt-2">
         Chưa có tài khoản?
         <a class="btn btn-link fw-semibold p-0" href="{{ url_for('register_view') }}">Đăng ký ngay</a>
     </div>
-{% endblock %}
-
-{% block dialogs %}
-<div class="modal" id="forgot-password" tabindex="-1" aria-labelledby="forgot-title">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <h2 class="modal-header fs-5" id="forgot-title">Quên mật khẩu?</h2>
-            <p class="modal-body mb-0">Vui lòng liên hệ quản trị viên phòng tập để được cấp lại mật khẩu.</p>
-            <div class="modal-footer">
-                <button class="btn btn-primary" data-bs-dismiss="modal">Đóng</button>
-            </div>
-        </div>
-    </div>
-</div>
 {% endblock %}

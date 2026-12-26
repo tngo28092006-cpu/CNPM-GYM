@@ -99,43 +99,39 @@ class LoginTest(AppTestCase):
 
     def test_admin_scope(self):
         self.login("admin@example.org")
-        for section in ["stats", "plans", "moves", "rules", "passwords"]:
+        for section in ["stats", "plans", "moves", "rules"]:
             self.assertEqual(self.client.get("/admin?section=" + section).status_code, 200)
         token = self.token("/admin")
-        for section in ["members", "staff", "trainers", "schedule", "cashiers"]:
+        for section in ["members", "staff", "trainers", "schedule", "cashiers", "passwords"]:
             self.assertEqual(self.client.get("/admin?section=" + section).status_code, 404)
             result = self.client.post("/admin/manage/" + section, data=dict(csrf_token=token))
             self.assertEqual(result.status_code, 404)
         self.assertEqual(self.client.post("/admin/members", data=dict(csrf_token=token)).status_code, 404)
         self.assertEqual(self.client.get("/admin/data").status_code, 404)
 
-    def test_reset_member_password(self):
-        from datetime import date
+    def test_admin_can_only_change_own_password(self):
         from GymApp import dao
-        from GymApp.models import Member
-        with app.app_context():
-            user = User.query.filter_by(role=UserRole.MEMBER).one()
-            db.session.add(Member(code="HV_900", name="An", phone=user.phone, user=user,
-                                  registered=date(2026, 12, 1), months=0))
-            db.session.commit()
         self.login("admin@example.org")
-        path = "/admin/member-password"
-        form = dict(csrf_token=self.token("/admin?section=passwords"), member="HV_900",
+        self.assertNotIn("Mật khẩu hội viên", self.client.get("/admin").text)
+        token = self.token("/admin")
+        form = dict(csrf_token=token, email="admin@example.org", phone="0900000000",
                     current="example123", password="newpass123", confirm="newpass123")
-        for changes in (dict(current="wrong"), dict(confirm="different"), dict(member="trainer@example.org"),
-                        dict(password="        ", confirm="        ")):
-            self.client.post(path, data={**form, **changes}, follow_redirects=True)
-            with app.app_context():
-                self.assertTrue(dao.auth_user("member@example.org", "example123"))
-        self.assertIn("Đã cấp lại mật khẩu", self.client.post(path, data=form, follow_redirects=True).text)
+        self.assertEqual(self.client.post("/admin/member-password", data={
+            **form, "member": "member@example.org"
+        }).status_code, 404)
+        # Thông tin tài khoản khác gửi thêm không thay đổi đối tượng được cập nhật.
+        self.assertEqual(self.client.post("/admin/manage/profile", data={
+            **form, "member": "member@example.org", "user_id": 2
+        }).status_code, 200)
         with app.app_context():
-            self.assertTrue(dao.auth_user("member@example.org", "newpass123"))
-            self.assertFalse(dao.auth_user("member@example.org", "example123"))
-            self.assertTrue(dao.auth_user("trainer@example.org", "example123"))
-        self.client.post("/logout", data=dict(csrf_token=self.token("/admin")))
-        self.login("receptionist@example.org")
-        form["csrf_token"] = self.token("/reception")
-        self.assertEqual(self.client.post(path, data=form).status_code, 403)
+            self.assertTrue(dao.auth_user("admin@example.org", "newpass123"))
+            self.assertFalse(dao.auth_user("admin@example.org", "example123"))
+            for role in UserRole:
+                if role != UserRole.ADMIN:
+                    self.assertTrue(dao.auth_user(role.value + "@example.org", "example123"))
+                    self.assertFalse(dao.auth_user(role.value + "@example.org", "newpass123"))
+        self.client.post("/logout", data=dict(csrf_token=token))
+        self.assertNotIn("Quên mật khẩu?", self.client.get("/login").text)
 
     def test_seed_default_uses_json(self):
         from unittest.mock import patch
