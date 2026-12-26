@@ -3,7 +3,7 @@
 {% set label, icon, subtitle = sections[section] %}
 
 {% block navigation %}
-<nav class="nav nav-pills flex-wrap gap-2 mb-4" aria-label="Chức năng quản trị">
+<nav class="admin-nav nav nav-pills flex-wrap justify-content-center gap-2 mx-auto" aria-label="Chức năng quản trị">
     {% for key, (name, symbol, description) in sections.items() %}
         <a {% if key == section %}aria-current="page"{% endif %}
            href="{{ url_for('admin', section=key) }}"
@@ -34,7 +34,14 @@
         {% include "admin/list.html" %}
     {% endif %}
 {% endblock %}
+{% block profile_actions %}
+    <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#admin-password">
+        <i class="bi bi-key" aria-hidden="true"></i>Đổi mật khẩu
+    </button>
+{% endblock %}
+
 {% block account %}
+    {{ super() }}
     {% include "admin/account.html" %}
     <script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
 {% endblock %}

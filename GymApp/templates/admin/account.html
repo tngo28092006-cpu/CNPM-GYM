@@ -1,47 +1,24 @@
-{# Tài khoản #}
+{# Đổi mật khẩu quản trị viên #}
 {% from "layout/components.html" import password_fields %}
-<div tabindex="-1"
-     id="profile"
-     aria-labelledby="title-profile"
-     class="modal editor">
+<div id="admin-password" class="modal editor" tabindex="-1" aria-labelledby="admin-password-title">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <form class="modal-content"
-              method="post"
-              action="{{ url_for('manage', section='profile') }}">
-            <h2 id="title-profile" class="modal-header fs-5">Tài khoản quản trị</h2>
+        <form class="modal-content" method="post" action="{{ url_for('manage', section='profile') }}">
+            <div class="modal-header">
+                <h2 class="fs-5 mb-0" id="admin-password-title">Đổi mật khẩu</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
             <div class="modal-body">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <label>
-                    Email<input class="form-control"
-                                name="email"
-                                type="email"
-                                value="{{ current_user.email }}"
-                                required>
+                <input type="hidden" name="username" autocomplete="username" value="{{ current_user.email }}">
+                <label>Mật khẩu hiện tại
+                    <input class="form-control" type="password" name="current" autocomplete="current-password" required>
                 </label>
-                <label>
-                    Số điện thoại<input class="form-control"
-                                        name="phone"
-                                        value="{{ current_user.phone }}"
-                                        required>
-                </label>
-                <label>
-                    Mật khẩu hiện tại<input class="form-control"
-                                            name="current"
-                                            type="password"
-                                            autocomplete="current-password"
-                                            required>
-                </label>
-                <small>Để trống hai ô bên dưới nếu không đổi mật khẩu.</small>
-                {{ password_fields() }}
+                {{ password_fields(required=true) }}
                 <p class="alert alert-danger mt-2 mb-0" role="alert"></p>
             </div>
             <div class="modal-footer">
-                <button type="submit" form="logout-form" class="btn btn-outline-danger me-auto">
-                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i>Đăng xuất
-                </button>
-                <button type="button"
-                        class="btn btn-outline-danger"
-                        data-bs-dismiss="modal">Hủy</button><button class="btn btn-primary save">Lưu thay đổi</button>
+                <button type="button" class="btn btn-outline-danger" data-bs-dismiss="modal">Hủy</button>
+                <button type="submit" class="btn btn-primary save">Lưu mật khẩu</button>
             </div>
         </form>
     </div>

@@ -2,7 +2,7 @@ from flask import abort, render_template, request
 from flask_login import current_user
 
 from GymApp import dao, db
-from GymApp.models import Exercise, Member, Plan, TrainingRule, User, WorkoutExercise
+from GymApp.models import Exercise, Plan, TrainingRule, WorkoutExercise
 
 
 # QTV
@@ -75,31 +75,12 @@ def text(form, key, limit=80):
     return value
 
 
-# Tài khoản
-def update_profile(form):
-    user = current_user
-    if not user.check_password(form.get("current", "")):
-        raise ValueError("Mật khẩu hiện tại không đúng.")
-    email = text(form, "email", 128).lower()
-    phone = text(form, "phone")
-    if not User.valid_email(email):
-        raise ValueError("Email không hợp lệ.")
-    if not User.valid_phone(phone):
-        raise ValueError("Số điện thoại cần từ 9 đến 15 chữ số.")
-    if Member.query.filter_by(phone=phone).first():
-        raise ValueError("Số điện thoại đã thuộc về hội viên.")
-    password = form.get("password", "")
-    if password or form.get("confirm"):
-        if not User.valid_password(password) or password != form.get("confirm"):
-            raise ValueError("Mật khẩu cần 8–128 ký tự và xác nhận trùng khớp.")
-        user.set_password(password)
-    user.email, user.phone = email, phone
-
-
 # QTV
 def change(section, form):
     if section == "profile":
-        update_profile(form)
+        current_user.change_password(form.get("current", ""),
+                                     form.get("password", ""),
+                                     form.get("confirm"))
         return
 
     code = text(form, "code", 32)

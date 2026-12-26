@@ -126,6 +126,8 @@ def manage(section):
     except IntegrityError:
         db.session.rollback()
         return {"error": "Mã bài tập, email hoặc số điện thoại đã tồn tại."}, 409
+    if section == "profile":
+        flash("Đã đổi mật khẩu thành công.", "success")
     return {"ok": True}
 
 

@@ -133,7 +133,7 @@ footer {
   color: #175cd3;
 }
 header.navbar {
-  height: 70px;
+  min-height: 70px;
   padding: 12px 2vw;
   gap: 18px;
 }
@@ -238,6 +238,12 @@ header .btn:hover {
 }
 .alert:empty {
   display: none;
+}
+@media (max-width: 991px) {
+  .admin-nav {
+    order: 3;
+    width: 100%;
+  }
 }
 @media (max-width: 740px) {
   .login {

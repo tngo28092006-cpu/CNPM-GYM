@@ -5,9 +5,11 @@
 {% block body %}
 <a class="visually-hidden-focusable btn btn-light" href="#content">Đến nội dung</a>
 <div class="layout">
-    <header class="navbar flex-nowrap bg-body sticky-top border-bottom">
+    <header class="navbar flex-wrap bg-body sticky-top border-bottom">
         <b class="brand">NPT<span>GYM</span></b>
-        <strong class="welcome text-secondary d-none d-md-block">Chào mừng bạn trở lại!</strong>
+        {% block navigation %}
+            <strong class="welcome text-secondary d-none d-md-block">Chào mừng bạn trở lại!</strong>
+        {% endblock %}
         <button class="btn profile ms-auto" aria-label="Tài khoản {{ display_name }} · {{ role }}"
                 data-bs-toggle="modal" data-bs-target="#profile">
             <b>{{ display_name[0]|upper }}</b>
@@ -19,7 +21,6 @@
         </button>
     </header>
     <main class="dash container-fluid">
-        {% block navigation %}{% endblock %}
         {% for category, message in get_flashed_messages(with_categories=true) %}
             <div role="alert" class="alert alert-{{ category }}">{{ message }}</div>
         {% endfor %}
@@ -49,9 +50,9 @@
             </div>
             <div class="modal-body p-4">
                 {{ contact(role, current_user) }}
-                {% block profile_actions %}{% endblock %}
             </div>
             <div class="modal-footer">
+                {% block profile_actions %}{% endblock %}
                 <button type="submit" form="logout-form" class="btn btn-outline-danger">
                     <i class="bi bi-box-arrow-right" aria-hidden="true"></i>Đăng xuất
                 </button>
