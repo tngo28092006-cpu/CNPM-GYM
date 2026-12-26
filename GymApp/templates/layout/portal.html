@@ -1,7 +1,7 @@
 {% extends "layout/base.html" %}
 {% from "layout/components.html" import contact %}
 {% block title %}{{ role }}{% endblock %}
-{% set display_name = member.name if role == 'Hội viên' else current_user.email.split('@')[0] %}
+{% set display_name = member.name if role == 'Hội viên' else account_name|default(current_user.email.split('@')[0]) %}
 {% block body %}
 <a class="visually-hidden-focusable btn btn-light" href="#content">Đến nội dung</a>
 <div class="layout">

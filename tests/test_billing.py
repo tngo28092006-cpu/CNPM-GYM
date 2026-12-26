@@ -96,3 +96,95 @@ class BillingTest(AppTestCase):
             self.assertIn("gói thấp hơn", response.text)
             with app.app_context():
                 self.assertEqual(Invoice.query.count(), 1)
+
+    def test_future_renewal_and_expired_upgrade(self):
+        start = date(2026, 12, 1)
+        with patch("GymApp.dao.today_vn", return_value=start) as clock:
+            with app.app_context():
+                init_catalog()
+                user = User.query.filter_by(role=UserRole.MEMBER).one()
+                receptionist = User.query.filter_by(role=UserRole.RECEPTIONIST).one()
+                member = Member(code="HV_A", name="An", phone=user.phone, user=user,
+                                months=0, registered=start)
+                db.session.add(member)
+                first = billing.create_invoice(member, "GT_01")
+                db.session.flush()
+                billing.confirm_payment(first.id, receptionist)
+                db.session.commit()
+                clock.return_value = start + timedelta(days=1)
+                late = billing.create_invoice(member, "GT_02")
+                db.session.commit()
+                clock.return_value = start + timedelta(days=31)
+                with self.assertRaisesRegex(ValueError, "hết hạn"):
+                    billing.confirm_payment(late.id, receptionist)
+                db.session.rollback()
+                self.assertEqual(Payment.query.count(), 1)
+                billing.cancel_invoice(late.id)
+                db.session.commit()
+
+                normal = billing.create_invoice(member, "GT_01")
+                db.session.flush()
+                billing.confirm_payment(normal.id, receptionist)
+                db.session.commit()
+                clock.return_value += timedelta(days=4)
+                renewal = billing.create_invoice(member, "GT_04")
+                db.session.flush()
+                billing.confirm_payment(renewal.id, receptionist)
+                db.session.commit()
+                self.assertEqual(member.months, 12)
+                info = billing.membership_info(member)
+                self.assertEqual(info["months"], 1)
+                self.assertEqual(info["queued"][0]["months"], 12)
+                self.assertTrue(info["active"])
+                self.assertEqual(info["end"], normal.valid_until)
+                queued_start = normal.valid_until
+                with self.assertRaisesRegex(ValueError, "có thể hủy"):
+                    billing.cancel_invoice(renewal.id)
+                db.session.rollback()
+            self.login("member@example.org")
+            page = self.client.get("/member").text
+            self.assertIn('class="fs-5">1 tháng</strong>', page)
+            self.assertIn("Gói đã gia hạn", page)
+            clock.return_value = queued_start
+            self.assertIn('class="fs-5">12 tháng</strong>', self.client.get("/member").text)
+
+    def test_directory_and_cancel_invoice(self):
+        today = date(2026, 12, 1)
+        with patch("GymApp.dao.today_vn", return_value=today):
+            with app.app_context():
+                init_catalog()
+                user = User.query.filter_by(role=UserRole.MEMBER).one()
+                member = Member(code="HV_A", name="Nguyễn An", phone=user.phone,
+                                user=user, months=0, registered=today)
+                other = Member(code="HV_B", name="Bình", phone="0911111111",
+                               months=0, registered=today)
+                db.session.add_all([member, other])
+                db.session.flush()
+                first = billing.create_invoice(member, "GT_01")
+                second = billing.create_invoice(other, "GT_02")
+                db.session.commit()
+                first_id, second_id = first.id, second.id
+
+            self.login("member@example.org")
+            self.assertEqual(self.client.get("/reception/members").status_code, 403)
+            token = self.token("/member")
+            def cancel(number):
+                return self.client.post(f"/invoices/{number}/cancel",
+                                        data=dict(csrf_token=token), follow_redirects=True)
+            self.assertIn("Không tìm thấy", cancel(second_id).text)
+            self.assertIn("Đã hủy phiếu", cancel(first_id).text)
+            with app.app_context():
+                self.assertEqual(Invoice.query.count(), 1)
+                self.assertEqual(Payment.query.count(), 0)
+            self.client.post("/logout", data=dict(csrf_token=token))
+            self.login("receptionist@example.org")
+            page = self.client.get("/reception/members?q=Nguyễn").text
+            self.assertIn("Nguyễn An", page)
+            self.assertNotIn("HV_B", page)
+            self.assertIn("1 hội viên", page)
+            self.assertIn('value="HV_A"', self.client.get("/reception?member=HV_A").text)
+            token = self.token("/reception")
+            self.assertIn("Đã hủy phiếu", cancel(second_id).text)
+            with app.app_context():
+                self.assertEqual(Invoice.query.count(), 0)
+                self.assertEqual(Member.query.count(), 2)

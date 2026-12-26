@@ -74,6 +74,45 @@ def upgrade_offer(member):
     return latest, credit
 
 
+# Gói đang sử dụng và các gói đã thanh toán nhưng chưa bắt đầu
+def membership_info(member):
+    today = dao.today_vn()
+    bills = (Invoice.query.filter_by(member_code=member.code)
+             .filter(Invoice.payment_id.is_not(None), Invoice.valid_until.is_not(None))
+             .order_by(Invoice.valid_until, Invoice.id).all())
+    replaced = {bill.upgrade_from_id for bill in bills if bill.upgrade_from_id}
+    periods = [
+        dict(months=bill.months, start=bill.valid_until - timedelta(days=30 * bill.months),
+             end=bill.valid_until)
+        for bill in bills if bill.id not in replaced
+    ]
+    queued = [period for period in periods if period["start"] > today]
+    current = next((period for period in reversed(periods)
+                    if period["start"] <= today < period["end"]), None)
+    previous = next((period for period in reversed(periods) if period["end"] <= today), None)
+    coverage_end = periods[-1]["end"] if periods else dao.expiry(member.registered, member.months)
+    if not periods:
+        current = dict(months=member.months, start=member.registered, end=coverage_end)
+    elif not current and queued and not previous and member.registered <= today:
+        # Hồ sơ cũ đã gia hạn nhưng kỳ tập trước chưa có hóa đơn.
+        current = dict(months=None, start=member.registered, end=queued[0]["start"])
+    period = current or previous or dict(months=0, end=coverage_end, start=member.registered)
+    return dict(**period, active=period["start"] <= today < period["end"] and
+                (bool(period["months"]) or current is not None),
+                queued=queued, coverage_end=coverage_end)
+
+
+# Danh sách hội viên tại quầy
+def member_directory(query):
+    rows = Member.query.outerjoin(User, Member.user_id == User.id).options(db.joinedload(Member.user))
+    if query:
+        rows = rows.filter(db.or_(Member.code.contains(query, autoescape=True),
+                                  Member.name.contains(query, autoescape=True),
+                                  Member.phone.contains(query, autoescape=True),
+                                  User.email.contains(query, autoescape=True)))
+    return rows.order_by(Member.registered.desc(), Member.code)
+
+
 # Các gói hội viên được đăng ký và số tiền dự kiến phải trả
 def plan_options(member):
     plans = Plan.query.order_by(Plan.months).all()
@@ -96,7 +135,7 @@ def create_invoice(member, plan_code):
         raise ValueError("Hội viên đã có phiếu chờ thanh toán.")
 
     if dao.today_vn() < dao.membership_end(member) and plan.months < member.months:
-        raise ValueError("Không được đăng ký gói thấp hơn khi gói hiện tại còn hạn.")
+        raise ValueError("Không được đăng ký gói thấp hơn gói đã mua gần nhất khi còn thời hạn tập.")
 
     previous, credit = upgrade_offer(member)
     upgrading = previous is not None and plan.months > previous.months
@@ -107,6 +146,17 @@ def create_invoice(member, plan_code):
                       upgrade_from_id=previous.id if upgrading else None)
     db.session.add(invoice)
     return invoice
+
+
+# Hủy phiếu chưa thanh toán, không xóa hóa đơn đã thu
+def cancel_invoice(invoice_id, member_code=None):
+    rows = Invoice.query.filter_by(id=invoice_id)
+    if member_code is not None:
+        rows = rows.filter_by(member_code=member_code)
+    invoice = rows.with_for_update().first()
+    if not invoice or invoice.payment_id is not None or not invoice.pending_code:
+        raise ValueError("Không tìm thấy phiếu chờ thanh toán có thể hủy.")
+    db.session.delete(invoice)
 
 
 # Xác nhận đã nhận tiền
@@ -123,6 +173,8 @@ def confirm_payment(invoice_id, receptionist):
             raise ValueError("Không tìm thấy gói tập được nâng cấp.")
         start = previous.valid_until - timedelta(days=previous.months * 30)
         end = dao.expiry(start, invoice.months)
+        if today >= previous.valid_until or today >= end:
+            raise ValueError("Gói cần nâng cấp đã hết hạn. Hãy hủy phiếu và đăng ký lại.")
     else:
         end = dao.expiry(today, invoice.months, dao.membership_end(member))
     payment = Payment(member_code=member.code, amount=invoice.amount, paid_on=today)

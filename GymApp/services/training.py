@@ -18,6 +18,11 @@ def trainer_name(email, name=None):
     return name or TRAINER_NAMES.get(email) or email.split("@")[0]
 
 
+def display_name(trainer):
+    employee = Employee.query.filter_by(user_id=trainer.id).first()
+    return trainer_name(trainer.email, employee.name if employee else None)
+
+
 # Chọn HLV cá nhân
 def trainers():
     rows = (db.session.query(User.id, User.email, Employee.name)
@@ -85,11 +90,17 @@ def create_workout(trainer, form):
     if any(exercises(w.items) == exercises(items) for w in existing):
         raise ValueError("Lịch tập này đã được lưu cho hội viên trong ngày đã chọn.")
 
-    employee = Employee.query.filter_by(user_id=trainer.id).first()
-    name = trainer_name(trainer.email, employee.name if employee else None)
-    workout = Workout(member_code=member.code, trainer=name[:80], trainer_id=trainer.id,
+    workout = Workout(member_code=member.code, trainer=display_name(trainer)[:80], trainer_id=trainer.id,
                       day=day, status="Đã lên lịch", items=items)
     db.session.add(workout)
+
+
+# Hủy lịch chưa qua do chính HLV lập
+def cancel_workout(trainer, workout_id):
+    workout = Workout.query.filter_by(id=workout_id, trainer_id=trainer.id).with_for_update().first()
+    if not workout or workout.status == "Đã hủy" or workout.day < dao.today_vn():
+        raise ValueError("Không tìm thấy lịch tập có thể hủy.")
+    workout.status = "Đã hủy"
 
 
 # Lịch của từng tài khoản

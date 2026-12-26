@@ -19,9 +19,9 @@
     <div class="col-xl-7">
         <section class="card p-4 h-100">
             <h2 class="panel-title"><i class="bi bi-calendar-check"></i>Gói tập của tôi</h2>
-            {% if member.months %}
+            {% if membership.months or active %}
                 <div class="d-flex gap-2 align-items-center flex-wrap">
-                    <strong class="fs-5">{{ member.months }} tháng</strong>
+                    <strong class="fs-5">{{ membership.months ~ ' tháng' if membership.months else 'Gói đang sử dụng' }}</strong>
                     <span class="badge rounded-pill {{ 'status' if active else 'text-bg-secondary' }}">
                         {{ 'Gói còn hạn' if active else 'Gói đã hết hạn' }}
                     </span>
@@ -36,6 +36,15 @@
                         <strong class="d-block fs-4 text-primary">{{ (end - today_vn()).days if active else 0 }} ngày</strong>
                     </div>
                 </div>
+                {% if membership.queued %}
+                    <div class="border-top mt-3 pt-3">
+                        <strong>Gói đã gia hạn</strong>
+                        {% for period in membership.queued %}
+                            <div>{{ period.months }} tháng · {{ period.start.strftime('%d/%m/%Y') }} – {{ period.end.strftime('%d/%m/%Y') }}</div>
+                        {% endfor %}
+                        <small class="text-secondary">Tổng thời hạn đến {{ membership.coverage_end.strftime('%d/%m/%Y') }}.</small>
+                    </div>
+                {% endif %}
             {% else %}
                 <div class="my-auto">
                     <strong class="fs-5">Chưa có gói tập</strong>
@@ -60,6 +69,10 @@
                     <strong>{{ pending.amount|money }}</strong>
                 </div>
                 <small class="mt-2">Vui lòng thanh toán tại quầy lễ tân.</small>
+                <form class="mt-3" method="post" action="{{ url_for('cancel_invoice', invoice_id=pending.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-outline-danger">Hủy phiếu</button>
+                </form>
             {% else %}
                 <h2 class="panel-title">
                     <i class="bi bi-credit-card"></i>
@@ -70,7 +83,7 @@
                     {{ plan_select(plans, prices=prices) }}
                     <button class="btn btn-primary flex-shrink-0">{{ 'Gia hạn' if active else 'Đăng ký' }}</button>
                 </form>
-                <small class="mt-2">Thanh toán tại quầy lễ tân.{% if active %} Nâng cấp trong 3 ngày chỉ thanh toán phần chênh lệch. Các gói gia hạn khác sẽ nối tiếp gói hiện tại.{% endif %}</small>
+                <small class="mt-2">Thanh toán tại quầy lễ tân.{% if active %} Nâng cấp gói đang tập trong 3 ngày chỉ trả phần chênh lệch khi chưa có gói gia hạn. Các gói khác nối tiếp thời hạn đã mua.{% endif %}</small>
             {% endif %}
         </section>
     </div>

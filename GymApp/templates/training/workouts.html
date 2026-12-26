@@ -5,7 +5,7 @@
         <table class="table align-middle mb-0">
             {% set person = 'Hội viên' if role == 'Huấn luyện viên' else 'Huấn luyện viên' %}
             <thead>
-                <tr><th>Ngày tập</th><th>{{ person }}</th><th>Bài tập · Hiệp × Lần</th><th>Trạng thái</th></tr>
+                <tr><th>Ngày tập</th><th>{{ person }}</th><th>Bài tập · Hiệp × Lần</th><th>Trạng thái</th>{% if role == "Huấn luyện viên" %}<th>Thao tác</th>{% endif %}</tr>
             </thead>
             <tbody>
                 {% for w, name in workouts %}
@@ -22,6 +22,16 @@
                         </div>
                     </td>
                     <td data-label="Trạng thái"><span class="badge rounded-pill {{ 'text-bg-secondary' if w.status == 'Đã hủy' else 'status' }}">{{ w.status }}</span></td>
+                    {% if role == 'Huấn luyện viên' %}
+                    <td class="actions">
+                        {% if w.day >= today_vn() and w.status == 'Đã lên lịch' %}
+                        <form method="post" action="{{ url_for('cancel_workout', workout_id=w.id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button class="btn btn-outline-danger btn-sm">Hủy lịch</button>
+                        </form>
+                        {% endif %}
+                    </td>
+                    {% endif %}
                 </tr>
                 {% endfor %}
             </tbody>

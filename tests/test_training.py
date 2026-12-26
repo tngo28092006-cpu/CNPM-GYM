@@ -158,8 +158,15 @@ class TrainingTest(AppTestCase):
         with app.app_context():
             self.assertEqual(Workout.query.count(), 1)
             self.assertEqual(WorkoutExercise.query.count(), 2)
-            Workout.query.one().status = "Đã hủy"
-            db.session.commit()
+            workout_id = Workout.query.one().id
+        self.switch("other")
+        response = self.client.post(f"/trainer/workouts/{workout_id}/cancel",
+                                    data=dict(csrf_token=self.token("/trainer")), follow_redirects=True)
+        self.assertIn("Không tìm thấy lịch tập", response.text)
+        self.switch("trainer")
+        response = self.client.post(f"/trainer/workouts/{workout_id}/cancel",
+                                    data=dict(csrf_token=self.token("/trainer")), follow_redirects=True)
+        self.assertIn("Đã hủy lịch tập", response.text)
         self.assertEqual(self.book().status_code, 302)
         self.assertEqual(self.book(day="2026-12-28").status_code, 302)
         self.switch("admin")

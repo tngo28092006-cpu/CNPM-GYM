@@ -211,7 +211,7 @@ def logout():
 @app.after_request
 def private_pages(response):
     if request.endpoint in ("login_view", "register_view", "reception", "cashier", "receipt",
-                            "member_home", "trainer_home"):
+                            "member_home", "trainer_home", "reception_members"):
         response.cache_control.no_store = True
     return response
 
@@ -249,6 +249,38 @@ def reception():
                            plans=Plan.query.order_by(Plan.months).all(),
                            pending=Invoice.query.options(db.joinedload(Invoice.member))
                            .filter_by(payment_id=None).order_by(Invoice.id.desc()).all())
+
+
+@app.get("/reception/members")
+@login_required
+def reception_members():
+    if current_user.role != UserRole.RECEPTIONIST:
+        abort(403)
+    query = request.args.get("q", "").strip()
+    members = billing.member_directory(query).paginate(per_page=15, error_out=False)
+    memberships = {member.code: billing.membership_info(member) for member in members.items}
+    return render_template("billing/members.html", role="Lễ tân", members=members,
+                           memberships=memberships, query=query)
+
+
+@app.post("/invoices/<int:invoice_id>/cancel")
+@login_required
+def cancel_invoice(invoice_id):
+    if current_user.role == UserRole.MEMBER:
+        member = Member.query.filter_by(user_id=current_user.id).first_or_404()
+        member_code, home = member.code, "member_home"
+    elif current_user.role == UserRole.RECEPTIONIST:
+        member_code, home = None, "reception"
+    else:
+        abort(403)
+    try:
+        billing.cancel_invoice(invoice_id, member_code)
+        db.session.commit()
+        flash("Đã hủy phiếu chờ thanh toán.", "success")
+    except ValueError as error:
+        db.session.rollback()
+        flash(str(error), "danger")
+    return redirect(url_for(home))
 
 
 @app.post("/reception/confirm/<int:invoice_id>")
@@ -314,11 +346,12 @@ def member_home():
             flash("Đã đổi mật khẩu thành công.", "success")
             return redirect(url_for("member_home"))
 
-    end = dao.membership_end(member)
+    membership = billing.membership_info(member)
     pending = Invoice.query.filter_by(pending_code=member.code).first()
     plans, prices = billing.plan_options(member) if not pending else ([], {})
-    return render_template("training/member.html", role="Hội viên", member=member, end=end,
-                           active=member.registered <= dao.today_vn() < end, pending=pending,
+    return render_template("training/member.html", role="Hội viên", member=member,
+                           membership=membership, end=membership["end"],
+                           active=membership["active"], pending=pending,
                            plans=plans, prices=prices,
                            trainers=training.trainers(),
                            workouts=training.schedule(current_user, member.code),
@@ -391,7 +424,22 @@ def trainer_home():
     exercises = Exercise.query.filter_by(status="Đang sử dụng").order_by(Exercise.code).all()
     return render_template("training/trainer.html", role="Huấn luyện viên", members=members,
                            exercises=exercises, workouts=training.schedule(current_user),
-                           limit=TrainingRule.weekly_limit()), 400 if request.method == "POST" else 200
+                           limit=TrainingRule.weekly_limit(), account_name=training.display_name(current_user)), 400 if request.method == "POST" else 200
+
+
+@app.post("/trainer/workouts/<int:workout_id>/cancel")
+@login_required
+def cancel_workout(workout_id):
+    if current_user.role != UserRole.TRAINER:
+        abort(403)
+    try:
+        training.cancel_workout(current_user, workout_id)
+        db.session.commit()
+        flash("Đã hủy lịch tập.", "success")
+    except ValueError as error:
+        db.session.rollback()
+        flash(str(error), "danger")
+    return redirect(url_for("trainer_home"))
 
 
 # Khởi chạy

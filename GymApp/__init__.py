@@ -21,10 +21,18 @@ login.login_message = None
 # Cấu hình ứng dụng
 def create_app():
     load_dotenv(ROOT / ".env")
+    database_url = os.getenv("DATABASE_URL")
+    if not database_url:
+        raise click.ClickException("Chưa kết nối CSDL. Chạy python -m GymApp.models để cấu hình MySQL.")
+    secret_key = os.getenv("SECRET_KEY")
+    if not secret_key and database_url.startswith("mysql") and (ROOT / ".env").is_file():
+        secret_key = secrets.token_hex(32)
+        set_key(str(ROOT / ".env"), "SECRET_KEY", secret_key)
+        os.environ["SECRET_KEY"] = secret_key
     app = Flask(__name__, instance_path=str(ROOT / "instance"))
     app.config.update(
-        SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32),
-        SQLALCHEMY_DATABASE_URI=os.getenv("DATABASE_URL") or "sqlite:///preview.db",
+        SECRET_KEY=secret_key or secrets.token_hex(32),
+        SQLALCHEMY_DATABASE_URI=database_url,
         SESSION_COOKIE_SAMESITE="Lax",
         REMEMBER_COOKIE_SAMESITE="Lax",
     )
