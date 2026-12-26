@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 from unittest.mock import patch
 
-from tests.test_auth import AppTestCase
+from test_auth import AppTestCase
 from index import app
 from GymApp import dao, db
 from GymApp.models import Invoice, Member, Payment, Plan, User, UserRole, init_catalog

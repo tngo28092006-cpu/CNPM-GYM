@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from werkzeug.security import check_password_hash
 
-from tests.test_auth import AppTestCase
+from test_auth import AppTestCase
 from index import app
 from GymApp import dao, db
 from GymApp.models import Invoice, Member, Payment, User, UserRole, init_catalog
