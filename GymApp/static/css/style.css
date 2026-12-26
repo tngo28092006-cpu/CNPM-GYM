@@ -121,63 +121,21 @@ footer {
 }
 /* Khung dùng chung */
 .layout {
-  display: grid;
-  grid-template-columns: 228px minmax(0, 1fr);
   min-height: 100svh;
   background: var(--bs-tertiary-bg);
 }
-aside {
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: auto;
-  height: 100svh;
-  background: #0c1b34;
-  padding: 0 15px 14px;
-}
 .brand {
-  color: white;
-  font: 900 italic 30px/76px Arial;
-  text-align: center;
+  color: var(--bs-body-color);
+  font: 900 italic 30px/1 Arial;
   letter-spacing: -1px;
 }
-nav small {
-  margin: 20px 12px 9px;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  color: #b3c5df;
-  font-size: 12px;
-}
-nav .nav-link,
-aside button.btn {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  color: #d3dff1;
-  min-height: 44px;
-  font-weight: 500;
-  margin-bottom: 4px;
-  padding: 8px 12px;
-}
-nav .nav-link:hover,
-nav .nav-link:focus,
-aside button.btn:hover {
-  background: #203456;
-  color: white;
-}
-aside form {
-  margin-top: auto;
-  border-top: 1px solid #ffffff24;
-  padding-top: 12px;
-}
-#shade {
-  display: none;
+.brand span {
+  color: #175cd3;
 }
 header.navbar {
   height: 70px;
   padding: 12px 2vw;
-  gap: 8px;
+  gap: 18px;
 }
 header .btn {
   padding: 0;
@@ -187,7 +145,7 @@ header .btn:hover {
   background: var(--bs-primary-bg-subtle);
 }
 .search {
-  width: min(34vw, 360px);
+  width: min(100%, 360px);
 }
 .search .form-control {
   border-left: 0;
@@ -281,39 +239,6 @@ header .btn:hover {
 .alert:empty {
   display: none;
 }
-@media (min-width: 901px) {
-  .toggle {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .toggle aside {
-    display: none;
-  }
-}
-@media (max-width: 900px) {
-  .layout {
-    display: block;
-  }
-  aside {
-    display: none;
-    position: fixed;
-    top: 70px;
-    left: 0;
-    z-index: 1022;
-    height: calc(100dvh - 70px);
-    width: 245px;
-  }
-  .toggle aside {
-    display: flex;
-  }
-  .toggle #shade {
-    display: block;
-    position: fixed;
-    inset: 70px 0 0;
-    background: #04142b88;
-    border: 0;
-    z-index: 1021;
-  }
-}
 @media (max-width: 740px) {
   .login {
     padding: 24px 12px 18px;
@@ -331,12 +256,11 @@ header .btn:hover {
     font-size: 13px;
   }
   header.navbar {
-    padding: 12px 6px;
-    gap: 2px;
+    padding: 12px;
+    gap: 8px;
   }
-  .search {
-    flex: 1;
-    min-width: 0;
+  .brand {
+    font-size: 24px;
   }
   #today {
     display: none;
@@ -419,9 +343,6 @@ header .btn:hover {
 }
 
 /* Tài khoản */
-.brand span, .gym-pass strong span {
-  color: #77c6ff;
-}
 .profile-info {
   max-width: min(32vw, 260px);
 }
@@ -430,11 +351,6 @@ header .btn:hover {
   font-size: 13px;
 }
 @media (max-width: 575px) {
-  .welcome {
-    font-size: 13px;
-    line-height: 1.3;
-    max-width: 115px;
-  }
   .profile {
     gap: 6px;
     font-size: 14px;
@@ -475,12 +391,9 @@ header .btn:hover {
   background: #eaf2ff;
 }
 .gym-pass {
-  background:
-    repeating-radial-gradient(ellipse at 116% 115%, transparent 0 14px, #ffffff20 15px, transparent 16px 23px),
-    linear-gradient(115deg, #0c1b34 8%, #103e89 70%, #1461d4);
+  background: #175cd3;
   color: white;
   min-height: 250px;
-  box-shadow: 0 8px 20px #103e891a;
   overflow-wrap: anywhere;
 }
 .pass-caption {

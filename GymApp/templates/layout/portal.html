@@ -5,57 +5,40 @@
 {% block body %}
 <a class="visually-hidden-focusable btn btn-light" href="#content">Đến nội dung</a>
 <div class="layout">
-    <aside id="navigation">
+    <header class="navbar flex-nowrap bg-body sticky-top border-bottom">
         <b class="brand">NPT<span>GYM</span></b>
-        <nav class="nav nav-pills flex-column" aria-label="{{ role }}">
-            <small>Điều hướng</small>
-            {% block navigation %}
-                <a class="nav-link active" aria-current="page" href="{{ url_for(home) }}">
-                    <i class="bi bi-{{ symbol }}" aria-hidden="true"></i>{{ nav_title }}
-                </a>
-            {% endblock %}
-        </nav>
-        <form method="post" action="{{ url_for('logout') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="btn text-light w-100 justify-content-start">
-                <i class="bi bi-box-arrow-right" aria-hidden="true"></i>Đăng xuất
-            </button>
-        </form>
-    </aside>
-    <button id="shade" aria-label="Đóng menu" tabindex="-1"></button>
-    <div class="workspace">
-        <header class="navbar flex-nowrap bg-body sticky-top border-bottom">
-            <button class="btn" id="menu" aria-controls="navigation" aria-label="Menu">
-                <i class="bi bi-list" aria-hidden="true"></i>
-            </button>
-            {% block toolbar %}
-                <strong class="welcome text-secondary">Chào mừng bạn trở lại!</strong>
-            {% endblock %}
-            <button class="btn profile ms-auto" aria-label="Tài khoản {{ display_name }} · {{ role }}"
-                    data-bs-toggle="modal" data-bs-target="#profile">
-                <b>{{ display_name[0]|upper }}</b>
-                <span class="profile-info">
-                    <span class="d-block text-truncate">{{ display_name }}</span>
-                    <small>{{ role }}</small>
-                </span>
-                <i class="bi bi-chevron-down fs-6" aria-hidden="true"></i>
-            </button>
-        </header>
-        <main class="dash container-fluid">
-            {% for category, message in get_flashed_messages(with_categories=true) %}
-                <div role="alert" class="alert alert-{{ category }}">{{ message }}</div>
-            {% endfor %}
-            <div class="heading mb-4 d-flex align-items-center justify-content-between gap-2">
-                <div>
-                    <h1>{{ label }}</h1>
-                    <span id="subtitle" class="text-body-secondary">{{ subtitle }}</span>
-                </div>
-                <span id="today"><i class="bi bi-calendar3" aria-hidden="true"></i>{{ today_vn().strftime('%d/%m/%Y') }}</span>
+        <strong class="welcome text-secondary d-none d-md-block">Chào mừng bạn trở lại!</strong>
+        <button class="btn profile ms-auto" aria-label="Tài khoản {{ display_name }} · {{ role }}"
+                data-bs-toggle="modal" data-bs-target="#profile">
+            <b>{{ display_name[0]|upper }}</b>
+            <span class="profile-info">
+                <span class="d-block text-truncate">{{ display_name }}</span>
+                <small>{{ role }}</small>
+            </span>
+            <i class="bi bi-chevron-down fs-6" aria-hidden="true"></i>
+        </button>
+    </header>
+    <main class="dash container-fluid">
+        {% block navigation %}{% endblock %}
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+            <div role="alert" class="alert alert-{{ category }}">{{ message }}</div>
+        {% endfor %}
+        <div class="heading mb-4 d-flex align-items-center justify-content-between gap-2">
+            <div>
+                <h1>{{ label }}</h1>
+                <span id="subtitle" class="text-body-secondary">{{ subtitle }}</span>
             </div>
-            <div id="content" tabindex="-1">{% block content %}{% endblock %}</div>
-        </main>
-    </div>
+            <span id="today"><i class="bi bi-calendar3" aria-hidden="true"></i>{{ today_vn().strftime('%d/%m/%Y') }}</span>
+        </div>
+        <div id="content" tabindex="-1">
+            {% block toolbar %}{% endblock %}
+            {% block content %}{% endblock %}
+        </div>
+    </main>
 </div>
+<form id="logout-form" method="post" action="{{ url_for('logout') }}" hidden>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+</form>
 {% block account %}
 <div class="modal" id="profile" tabindex="-1" aria-labelledby="profile-label">
     <div class="modal-dialog modal-dialog-centered">
@@ -67,6 +50,11 @@
             <div class="modal-body p-4">
                 {{ contact(role, current_user) }}
                 {% block profile_actions %}{% endblock %}
+            </div>
+            <div class="modal-footer">
+                <button type="submit" form="logout-form" class="btn btn-outline-danger">
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i>Đăng xuất
+                </button>
             </div>
         </div>
     </div>
