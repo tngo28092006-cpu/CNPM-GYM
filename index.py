@@ -96,7 +96,7 @@ def logout():
 @app.after_request
 def private_pages(response):
     if request.endpoint in ("login_view", "register_view", "admin", "reception", "cashier", "receipt",
-                            "member_home", "trainer_home", "reception_members"):
+                            "member_home", "trainer_home"):
         response.cache_control.no_store = True
     return response
 
@@ -180,18 +180,6 @@ def reception():
                            pending=Invoice.query.options(db.joinedload(Invoice.member))
                            .filter(Invoice.payment_id.is_(None), Invoice.pending_code == Invoice.member_code)
                            .order_by(Invoice.id.desc()).all())
-
-
-@app.get("/reception/members")
-@login_required
-def reception_members():
-    if current_user.role != UserRole.RECEPTIONIST:
-        abort(403)
-    query = request.args.get("q", "").strip()
-    members = billing.member_directory(query).paginate(per_page=15, error_out=False)
-    memberships = {member.code: billing.membership_info(member) for member in members.items}
-    return render_template("billing/members.html", role="Lễ tân", members=members,
-                           memberships=memberships, query=query)
 
 
 # Hủy phiếu tại quầy hoặc tài khoản hội viên

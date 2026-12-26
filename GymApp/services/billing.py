@@ -117,17 +117,6 @@ def membership_info(member):
     return dict(**period, active=active, queued=queued, coverage_end=coverage_end)
 
 
-# Danh sách hội viên tại quầy
-def member_directory(query):
-    rows = Member.query.outerjoin(User, Member.user_id == User.id).options(db.joinedload(Member.user))
-    if query:
-        rows = rows.filter(db.or_(Member.code.contains(query, autoescape=True),
-                                  Member.name.contains(query, autoescape=True),
-                                  Member.phone.contains(query, autoescape=True),
-                                  User.email.contains(query, autoescape=True)))
-    return rows.order_by(Member.registered.desc(), Member.code)
-
-
 # Không hạ gói khi còn thời hạn đã mua
 def minimum_months(member, end):
     return member.months if dao.today_vn() < end else 0
