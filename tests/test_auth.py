@@ -2,7 +2,19 @@ import os
 import re
 import unittest
 
-os.environ["DATABASE_URL"] = "sqlite://"
+# Mặc định kiểm thử SQLite trong bộ nhớ; chỉ dùng MySQL trên database thử nghiệm trống.
+from sqlalchemy import inspect
+from sqlalchemy.engine import make_url
+
+TEST_DATABASE_URL = os.environ.get("GYM_TEST_MYSQL_URL") or "sqlite://"
+TEST_URL = make_url(TEST_DATABASE_URL)
+if TEST_DATABASE_URL != "sqlite://" and (
+        TEST_URL.drivername != "mysql+pymysql"
+        or TEST_URL.host not in ("127.0.0.1", "localhost")
+        or TEST_URL.database != "cnpm_gym_test"):
+    raise RuntimeError("Chỉ được kiểm thử MySQL cục bộ với CSDL riêng cnpm_gym_test.")
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["SECRET_KEY"] = "nptgym-tests-only"
 os.environ["SMTP_HOST"] = ""  # Kiểm thử không gửi email thật.
 from index import app
 from GymApp import db
@@ -16,15 +28,23 @@ class AppTestCase(unittest.TestCase):
     def setUp(self):
         self.client = app.test_client()
         with app.app_context():
+            if db.engine.url != TEST_URL:
+                raise RuntimeError("Đang kết nối nhầm CSDL, dừng kiểm thử.")
+            schema = inspect(db.engine)
+            if schema.get_table_names() or schema.get_view_names():
+                raise RuntimeError("CSDL thử nghiệm phải trống, không tự xóa dữ liệu đang có.")
+            self.addCleanup(self.clean_test_db)
             db.create_all()
             for i, role in enumerate(UserRole):
                 db.session.add(User(email=role.value+"@example.org", phone="090000000"+str(i),
                                     password_hash=generate_password_hash("example123"), role=role))
             db.session.commit()
 
-    def tearDown(self):
+    def clean_test_db(self):
         with app.app_context():
-            assert str(db.engine.url) == "sqlite://"
+            if db.engine.url != TEST_URL:
+                raise RuntimeError("Đang kết nối nhầm CSDL, không xóa bảng.")
+            db.session.rollback()
             db.drop_all()
 
     def token(self, path):
@@ -64,6 +84,38 @@ class LoginTest(AppTestCase):
             with self.assertRaises(StatementError):
                 db.session.flush()
             db.session.rollback()
+
+    def test_role_access_matrix(self):
+        from GymApp import dao
+        from GymApp.models import Member
+        with app.app_context():
+            init_catalog()
+            user = User.query.filter_by(role=UserRole.MEMBER).one()
+            db.session.add(Member(code="HV_TEST", name="An", phone=user.phone,
+                                  user=user, months=0, registered=dao.today_vn()))
+            db.session.commit()
+        homes = {UserRole.ADMIN: "/admin", UserRole.MEMBER: "/member",
+                 UserRole.TRAINER: "/trainer", UserRole.CASHIER: "/cashier",
+                 UserRole.RECEPTIONIST: "/reception"}
+        protected = [*homes.items(), (UserRole.RECEPTIONIST, "/reception/members")]
+        posts = [
+            ({UserRole.ADMIN}, "/admin/rules"),
+            ({UserRole.RECEPTIONIST}, "/reception/confirm/0"),
+            ({UserRole.MEMBER}, "/member/plan"),
+            ({UserRole.MEMBER}, "/member/trainer"),
+            ({UserRole.RECEPTIONIST, UserRole.MEMBER}, "/invoices/0/cancel"),
+            ({UserRole.TRAINER}, "/trainer/workouts/0/edit"),
+            ({UserRole.TRAINER}, "/trainer/workouts/0/cancel"),
+        ]
+        for role, home in homes.items():
+            self.client = app.test_client()
+            self.assertEqual(self.login(role.value + "@example.org").location, home)
+            token = self.token(home)
+            for owner, path in protected:
+                self.assertEqual(self.client.get(path).status_code, 200 if role == owner else 403)
+            for allowed, path in posts:
+                if path and role not in allowed:
+                    self.assertEqual(self.client.post(path, data=dict(csrf_token=token)).status_code, 403)
 
     def test_management(self):
         from GymApp.models import Exercise, Plan

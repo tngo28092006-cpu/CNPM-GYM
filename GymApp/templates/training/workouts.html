@@ -25,10 +25,15 @@
                     {% if role == 'Huấn luyện viên' %}
                     <td class="actions">
                         {% if w.day >= today_vn() and w.status == 'Đã lên lịch' %}
-                        <form method="post" action="{{ url_for('cancel_workout', workout_id=w.id) }}">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button class="btn btn-outline-danger btn-sm">Hủy lịch</button>
-                        </form>
+                        <div class="d-flex flex-wrap gap-2 justify-content-end">
+                            {% if w.member_code in assigned_codes %}
+                            <a class="btn btn-outline-primary btn-sm" href="{{ url_for('trainer_home', workout_id=w.id) }}#workout-form">Sửa</a>
+                            {% endif %}
+                            <form method="post" action="{{ url_for('cancel_workout', workout_id=w.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button class="btn btn-outline-danger btn-sm">Hủy lịch</button>
+                            </form>
+                        </div>
                         {% endif %}
                     </td>
                     {% endif %}

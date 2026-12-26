@@ -178,7 +178,8 @@ def reception():
     return render_template("billing/reception.html", role="Lễ tân", today=dao.today_vn(),
                            plans=dao.list_plans(),
                            pending=Invoice.query.options(db.joinedload(Invoice.member))
-                           .filter_by(payment_id=None).order_by(Invoice.id.desc()).all())
+                           .filter(Invoice.payment_id.is_(None), Invoice.pending_code == Invoice.member_code)
+                           .order_by(Invoice.id.desc()).all())
 
 
 @app.get("/reception/members")
@@ -328,15 +329,27 @@ def select_trainer():
 
 # Huấn luyện viên
 @app.route("/trainer", methods=["GET", "POST"])
+@app.route("/trainer/workouts/<int:workout_id>/edit", methods=["GET", "POST"])
 @login_required
-def trainer_home():
+def trainer_home(workout_id=None):
     if current_user.role != UserRole.TRAINER:
         abort(403)
+    editing = None
+    if workout_id is not None:
+        editing = training.editable_workout(current_user, workout_id)
+        if not editing:
+            abort(404)
+
     if request.method == "POST":
         try:
-            training.create_workout(current_user, request.form)
+            if editing:
+                training.edit_workout(current_user, editing, request.form)
+                message = "Đã cập nhật lịch tập."
+            else:
+                count = training.create_workout(current_user, request.form)
+                message = f"Đã lưu {count} buổi tập cho hội viên."
             db.session.commit()
-            flash("Đã lưu lịch tập cho hội viên.", "success")
+            flash(message, "success")
             return redirect(url_for("trainer_home"))
         except ValueError as error:
             db.session.rollback()
@@ -345,11 +358,13 @@ def trainer_home():
             db.session.rollback()
             flash("Dữ liệu đã thay đổi. Vui lòng kiểm tra lại lịch tập.", "danger")
 
-    members = (Member.query.filter_by(trainer_id=current_user.id)
-               .order_by(Member.name).all())
+    members = Member.query.filter_by(trainer_id=current_user.id).order_by(Member.name).all()
     exercises = Exercise.query.filter_by(status="Đang sử dụng").order_by(Exercise.code).all()
     return render_template("training/trainer.html", role="Huấn luyện viên", members=members,
-                           exercises=exercises, workouts=training.schedule(current_user),
+                           exercises=exercises, editing=editing,
+                           editing_member=next((m for m in members if editing and m.code == editing.member_code), None),
+                           assigned_codes={member.code for member in members},
+                           workouts=training.schedule(current_user),
                            limit=TrainingRule.weekly_limit(), account_name=training.display_name(current_user)), 400 if request.method == "POST" else 200
 
 

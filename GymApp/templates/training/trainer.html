@@ -13,58 +13,83 @@
         </section>
     </div>
     <script defer src="{{ url_for('static', filename='js/trainer.js') }}"></script>
-    <section class="card p-3 p-md-4">
-        <h2 class="panel-title"><i class="bi bi-calendar-plus"></i>Tạo lịch tập</h2>
+    <section class="card p-3 p-md-4" id="workout-form">
+        <h2 class="panel-title"><i class="bi bi-calendar-plus"></i>{{ 'Sửa lịch tập' if editing else 'Tạo lịch tập' }}</h2>
         {% if not members %}
         <p class="mb-0 text-secondary">Chưa có hội viên chọn bạn làm huấn luyện viên.</p>
         {% elif not exercises %}
         <p class="mb-0 text-secondary">Danh mục chưa có bài tập đang sử dụng.</p>
         {% else %}
-        <form method="post">
+        <form method="post" action="{{ url_for('trainer_home', workout_id=editing.id) if editing else url_for('trainer_home') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="row g-3">
                 <label class="col-md-8">Hội viên
+                    {% if editing %}
+                        <input class="form-control mt-1" value="{{ editing_member.name ~ ' · ' if editing_member else '' }}{{ editing.member_code }}" readonly>
+                    {% else %}
                     <select name="member_code" class="form-select mt-1" required>
                         <option value="">Chọn hội viên</option>
                         {% for m in members %}
-                        <option value="{{ m.code }}" {% if request.form.get(
-                        'member_code') == m.code %}selected{% endif %}>
-                        {{ m.name }} · {{ m.code }}
+                        <option value="{{ m.code }}" {% if request.form.get('member_code') == m.code %}selected{% endif %}>
+                            {{ m.name }} · {{ m.code }}
                         </option>
                         {% endfor %}
                     </select>
+                    {% endif %}
                 </label>
-                <label class="col-md-4">Ngày tập
-                    <input type="date" class="form-control mt-1" name="day" min="{{ today_vn() }}"
-                           value="{{ request.form.get('day', today_vn()) }}" required>
+                <label class="col-md-4">{{ 'Ngày tập' if editing else 'Ngày tập / tuần' }}
+                    <input type="date" class="form-control mt-1" name="day" id="workout-day" min="{{ today_vn() }}"
+                           value="{{ request.form.get('day', editing.day if editing else today_vn()) }}" required>
                 </label>
             </div>
+            {% if not editing %}
+            <fieldset class="border rounded-3 p-3 mt-3">
+                <legend class="float-none w-auto px-2 fs-6 fw-semibold mb-0">Chọn nhiều ngày trong tuần</legend>
+                <small class="d-block mb-2">Nếu không chọn ô nào, chỉ lập lịch vào ngày phía trên.</small>
+                <div class="d-flex flex-wrap gap-3" id="weekdays">
+                    {% for day in ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'] %}
+                    <label class="border rounded-3 p-2">
+                        <input class="form-check-input weekday" type="checkbox" name="weekdays"
+                               value="{{ loop.index0 }}" {% if loop.index0|string in request.form.getlist('weekdays') %}checked{% endif %}>
+                        {{ day }} <small class="weekday-date d-block ms-4"></small>
+                    </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+            {% endif %}
             <div id="exercises">
-                {% set sets = request.form.getlist('sets') %}
-                {% set reps = request.form.getlist('reps') %}
-                {% for code in request.form.getlist('exercise_code') or [''] %}
+                {% if request.method == 'POST' %}
+                    {% set codes = request.form.getlist('exercise_code') %}
+                    {% set sets = request.form.getlist('sets') %}
+                    {% set reps = request.form.getlist('reps') %}
+                {% elif editing %}
+                    {% set codes = editing.items|map(attribute='exercise_code')|list %}
+                    {% set sets = editing.items|map(attribute='sets')|list %}
+                    {% set reps = editing.items|map(attribute='reps')|list %}
+                {% else %}
+                    {% set codes, sets, reps = [], [], [] %}
+                {% endif %}
+                {% set active_codes = exercises|map(attribute='code')|list %}
+                {% for code in codes or [''] %}
                 <div class="row g-2 mt-2 align-items-end">
                     <label class="col-md col-12">Bài tập
                         <select name="exercise_code" class="form-select mt-1" required>
-                            <option value="">Chọn bài tập</option>
+                            <option value="">{{ 'Chọn lại bài tập ' ~ code ~ ' (không còn sử dụng)' if code and code not in active_codes else 'Chọn bài tập' }}</option>
                             {% for ex in exercises %}
-                            <option value="{{ ex.code }}" {% if code== ex.code %}selected{% endif %}>{{ ex.name }} · {{
-                                ex.muscle }}
-                            </option>
+                            <option value="{{ ex.code }}" {% if code == ex.code %}selected{% endif %}>{{ ex.name }} · {{ ex.muscle }}</option>
                             {% endfor %}
                         </select>
                     </label>
                     <label class="col-md-2 col">Số hiệp
                         <input class="form-control mt-1" type="number" name="sets" min="1"
-                               value="{{ sets[loop.index0] }}" required>
+                               value="{{ sets[loop.index0]|default('') }}" required>
                     </label>
                     <label class="col-md-2 col">Lần/hiệp
                         <input class="form-control mt-1" type="number" name="reps" min="1"
-                               value="{{ reps[loop.index0] }}" required>
+                               value="{{ reps[loop.index0]|default('') }}" required>
                     </label>
                     <div class="col-auto">
-                        <button class="btn btn-outline-danger" type="button" aria-label="Bỏ bài tập" {% if loop.first
-                                %}disabled{% endif %}>
+                        <button class="btn btn-outline-danger" type="button" aria-label="Bỏ bài tập" {% if loop.first %}disabled{% endif %}>
                             <i class="bi bi-trash"></i>
                         </button>
                     </div>
@@ -73,7 +98,10 @@
             </div>
             <div class="mt-4 d-flex gap-2 flex-wrap justify-content-between">
                 <button id="add-exercise" type="button" class="btn btn-outline-primary">+ Thêm bài tập</button>
-                <button class="btn btn-primary" type="submit">Lưu lịch tập</button>
+                <div class="d-flex gap-2">
+                    {% if editing %}<a class="btn btn-outline-danger" href="{{ url_for('trainer_home') }}">Hủy sửa</a>{% endif %}
+                    <button class="btn btn-primary" type="submit">{{ 'Lưu thay đổi' if editing else 'Lưu lịch tập' }}</button>
+                </div>
             </div>
         </form>
         {% endif %}

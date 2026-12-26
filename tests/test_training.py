@@ -173,3 +173,96 @@ class TrainingTest(AppTestCase):
         result = self.client.post("/admin/manage/moves", data=dict(action="delete", code="BT_001",
                                   csrf_token=self.token("/admin")))
         self.assertIn("Ngừng sử dụng", result.json["error"])
+
+    def test_multiple_days_are_atomic(self):
+        with app.app_context():
+            db.session.get(TrainingRule, 1).max_days = 3
+            db.session.commit()
+
+        # Tuần 21–27/12: chọn thứ Hai, Tư, Sáu từ ngày bất kỳ trong tuần.
+        result = self.book(day="2026-12-24", weekdays=["0", "2", "4"])
+        self.assertEqual(result.status_code, 302)
+        with app.app_context():
+            workouts = Workout.query.order_by(Workout.day).all()
+            self.assertEqual([w.day for w in workouts], [date(2026, 12, 21),
+                                                         date(2026, 12, 23), date(2026, 12, 25)])
+            self.assertEqual(WorkoutExercise.query.count(), 6)
+
+        # Cả nhóm bị từ chối nếu trùng, vượt quy định hoặc có ngày ngoài hạn gói.
+        self.assertIn("đã được lưu", self.book(day="2026-12-21", weekdays=["0", "1"]).text)
+        self.assertIn("tối đa 3 ngày", self.book(day="2026-12-21", weekdays=["1", "3"]).text)
+        self.assertIn("còn hạn", self.book(day="2026-12-28", weekdays=["0", "6"]).text)
+        self.assertIn("ngày đã qua", self.book(day="2026-12-20", weekdays=["6"]).text)
+        self.assertEqual(self.book(weekdays=["7"]).status_code, 400)
+        with app.app_context():
+            self.assertEqual(Workout.query.count(), 3)
+            self.assertEqual(WorkoutExercise.query.count(), 6)
+        self.switch("member")
+        page = self.client.get("/member").text
+        for day in ("21/12/2026", "23/12/2026", "25/12/2026"):
+            self.assertIn(day, page)
+
+    def test_edit_schedule(self):
+        self.assertEqual(self.book().status_code, 302)
+        with app.app_context():
+            workout_id = Workout.query.one().id
+        path = f"/trainer/workouts/{workout_id}/edit"
+        self.assertIn("Sửa lịch tập", self.client.get(path).text)
+        self.assertIn('value="2026-12-21"', self.client.get(path).text)
+        data = dict(day="2026-12-22", exercise_code=["BT_003"], sets=["2"], reps=["8"])
+        def edit(**changes):
+            return self.client.post(path, data=dict(**{**data, **changes},
+                                    csrf_token=self.token(path)))
+
+        self.assertEqual(edit(member_code="B").status_code, 400)
+        self.assertEqual(edit(day="2026-12-20").status_code, 400)
+        self.assertEqual(edit(day="2027-01-01").status_code, 400)
+        self.assertEqual(edit(weekdays=["0", "1"]).status_code, 400)
+        self.assertEqual(edit(exercise_code=["BT_006"]).status_code, 400)
+        with app.app_context():
+            self.assertEqual(Workout.query.one().day, date(2026, 12, 21))
+            self.assertEqual(WorkoutExercise.query.count(), 2)
+        self.assertEqual(edit().status_code, 302)
+        with app.app_context():
+            workout = Workout.query.one()
+            self.assertEqual(workout.id, workout_id)
+            self.assertEqual(workout.day, date(2026, 12, 22))
+            self.assertEqual(workout.member_code, "A")
+            self.assertEqual([(x.exercise_code, x.sets, x.reps) for x in workout.items],
+                             [("BT_003", 2, 8)])
+        self.switch("other")
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.assertEqual(self.client.post(path, data=dict(**data,
+                            csrf_token=self.token("/trainer"))).status_code, 404)
+        self.switch("member")
+        page = self.client.get("/member").text
+        self.assertIn("22/12/2026", page)
+        self.assertIn("2 × 8", page)
+        self.assertEqual(self.client.get(path).status_code, 403)
+        self.choose(0)
+        self.switch("trainer")
+        self.assertEqual(self.client.get(path).status_code, 404)
+
+    def test_edit_duplicate_and_weekly_limit(self):
+        with app.app_context():
+            db.session.get(TrainingRule, 1).max_days = 2
+            db.session.commit()
+        self.assertEqual(self.book().status_code, 302)
+        self.assertEqual(self.book(day="2026-12-22").status_code, 302)
+        # Buổi khác nội dung trên cùng ngày không làm tăng số ngày tập.
+        self.assertEqual(self.book(reps=["6", "8"]).status_code, 302)
+        with app.app_context():
+            workout_id = Workout.query.order_by(Workout.id).first().id
+        path = f"/trainer/workouts/{workout_id}/edit"
+        token = self.token(path)
+        data = dict(csrf_token=token, day="2026-12-22", exercise_code=["BT_001","BT_002"],
+                    sets=["3","4"], reps=["12","8"])
+        self.assertIn("đã được lưu", self.client.post(path, data=data).text)
+        self.assertIn("tối đa 2 ngày",
+                      self.client.post(path, data={**data, "day":"2026-12-23"}).text)
+        with app.app_context():
+            self.assertEqual(db.session.get(Workout, workout_id).day, date(2026, 12, 21))
+            self.assertEqual(Workout.query.count(), 3)
+        # Hủy lịch xong thì không thể sửa nữa.
+        self.client.post(f"/trainer/workouts/{workout_id}/cancel", data=dict(csrf_token=token))
+        self.assertEqual(self.client.get(path).status_code, 404)

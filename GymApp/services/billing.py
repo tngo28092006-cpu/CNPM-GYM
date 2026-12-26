@@ -48,29 +48,44 @@ def plan_start(invoice):
     return invoice.valid_until - timedelta(days=invoice.months * 30)
 
 
-# Nâng cấp trong 3 ngày tính từ thanh toán gói đang tập
-def upgrade_offer(member):
-    today = dao.today_vn()
-    latest = (Invoice.query.join(Payment, Invoice.payment_id == Payment.id)
-              .filter(Invoice.member_code == member.code)
-              .order_by(Payment.paid_on.desc(), Payment.id.desc()).first())
-    if not latest or not latest.valid_until:
-        return None, 0
+# Hóa đơn đã thu, mới thanh toán nhất ở đầu danh sách
+def paid_bills(member, lock=False):
+    rows = (db.session.query(Invoice, Payment.paid_on)
+            .join(Payment, Invoice.payment_id == Payment.id)
+            .filter(Invoice.member_code == member.code, Invoice.valid_until.is_not(None))
+            .order_by(Payment.paid_on.desc(), Payment.id.desc()))
+    if lock:
+        rows = rows.populate_existing().with_for_update()
+    return rows.all()
 
-    start = plan_start(latest)
-    if not start <= today < latest.valid_until:
+
+def coverage_end(member, bills):
+    return max((bill.valid_until for bill, _ in bills),
+               default=dao.expiry(member.registered, member.months))
+
+
+# Nâng cấp trong 3 ngày tính từ thanh toán gói đang tập
+def upgrade_offer(member, bills):
+    today = dao.today_vn()
+    if not bills:
+        return None, 0
+    latest, paid = bills[0]
+    if not plan_start(latest) <= today < latest.valid_until:
         return None, 0
 
     # Nếu đã nâng cấp một lần, cộng toàn bộ tiền đã trả cho gói này.
+    by_id = {bill.id: (bill, paid_on) for bill, paid_on in bills}
     original = latest
     credit = original.amount
+    seen = {original.id}
     while original.upgrade_from_id:
-        original = db.session.get(Invoice, original.upgrade_from_id)
-        if not original or original.member_code != member.code or not original.payment_id:
+        key = original.upgrade_from_id
+        if key not in by_id or key in seen:
             return None, 0
+        original, paid = by_id[key]
         credit += original.amount
+        seen.add(key)
 
-    paid = db.session.get(Payment, original.payment_id).paid_on
     if not 0 <= (today - paid).days <= 3:
         return None, 0
     return latest, credit
@@ -79,9 +94,8 @@ def upgrade_offer(member):
 # Gói đang sử dụng và các gói đã thanh toán nhưng chưa bắt đầu
 def membership_info(member):
     today = dao.today_vn()
-    bills = (Invoice.query.filter_by(member_code=member.code)
-             .filter(Invoice.payment_id.is_not(None), Invoice.valid_until.is_not(None))
-             .order_by(Invoice.valid_until, Invoice.id).all())
+    bills = sorted((bill for bill, _ in paid_bills(member)),
+                   key=lambda bill: (bill.valid_until, bill.id))
     replaced = {bill.upgrade_from_id for bill in bills if bill.upgrade_from_id}
     periods = [
         dict(months=bill.months, start=plan_start(bill),
@@ -115,33 +129,44 @@ def member_directory(query):
 
 
 # Không hạ gói khi còn thời hạn đã mua
-def minimum_months(member):
-    return member.months if dao.today_vn() < dao.membership_end(member) else 0
+def minimum_months(member, end):
+    return member.months if dao.today_vn() < end else 0
 
 
 # Các gói hội viên được đăng ký và số tiền dự kiến phải trả
 def plan_options(member):
-    plans = dao.list_plans(minimum_months(member))
-    previous, credit = upgrade_offer(member)
+    bills = paid_bills(member)
+    plans = dao.list_plans(minimum_months(member, coverage_end(member, bills)))
+    previous, credit = upgrade_offer(member, bills)
     prices = {plan.code: max(0, plan.price - credit)
               for plan in plans if previous and plan.months > previous.months}
     return plans, prices
+
+
+# Khóa hồ sơ hội viên để hai thao tác thu tiền/đăng ký không chạy chồng nhau
+def lock_member(code):
+    member = Member.query.filter_by(code=code).populate_existing().with_for_update().first()
+    if not member:
+        raise ValueError("Không tìm thấy hội viên.")
+    return member
 
 
 # Lập phiếu theo giá trong bảng gói tập
 def create_invoice(member, plan_code):
     if not member:
         raise ValueError("Không tìm thấy hội viên.")
-    plan = db.session.get(Plan, plan_code)
+    member = lock_member(member.code)
+    plan = db.session.get(Plan, plan_code, populate_existing=True, with_for_update=True)
     if not plan:
         raise ValueError("Gói tập không hợp lệ.")
-    if Invoice.query.filter_by(pending_code=member.code).first():
+    if Invoice.query.filter_by(pending_code=member.code).with_for_update().first():
         raise ValueError("Hội viên đã có phiếu chờ thanh toán.")
 
-    if plan.months < minimum_months(member):
+    bills = paid_bills(member, lock=True)
+    if plan.months < minimum_months(member, coverage_end(member, bills)):
         raise ValueError("Không được đăng ký gói thấp hơn gói đã mua gần nhất khi còn thời hạn tập.")
 
-    previous, credit = upgrade_offer(member)
+    previous, credit = upgrade_offer(member, bills)
     upgrading = previous is not None and plan.months > previous.months
     invoice = Invoice(member_code=member.code, member_name=member.name,
                       pending_code=member.code, created=dao.today_vn(),
@@ -152,41 +177,53 @@ def create_invoice(member, plan_code):
     return invoice
 
 
-# Hủy phiếu chưa thanh toán, không xóa hóa đơn đã thu
-def cancel_invoice(invoice_id, member_code=None):
+# Chỉ xử lý phiếu đang chờ, luôn khóa hội viên trước rồi đến phiếu
+def lock_pending_invoice(invoice_id, member_code=None):
     rows = Invoice.query.filter_by(id=invoice_id)
     if member_code is not None:
         rows = rows.filter_by(member_code=member_code)
-    invoice = rows.with_for_update().first()
-    if not invoice or invoice.payment_id is not None or not invoice.pending_code:
-        raise ValueError("Không tìm thấy phiếu chờ thanh toán có thể hủy.")
+    invoice = rows.first()
+    if not invoice:
+        raise ValueError("Không tìm thấy phiếu chờ thanh toán.")
+    member = lock_member(invoice.member_code)
+    invoice = rows.populate_existing().with_for_update().first()
+    if not invoice or invoice.payment_id is not None or invoice.pending_code != member.code:
+        raise ValueError("Phiếu không tồn tại hoặc không còn chờ thanh toán.")
+    return member, invoice
+
+
+# Hủy phiếu chưa thanh toán, không xóa hóa đơn đã thu
+def cancel_invoice(invoice_id, member_code=None):
+    try:
+        _, invoice = lock_pending_invoice(invoice_id, member_code)
+    except ValueError:
+        raise ValueError("Không tìm thấy phiếu chờ thanh toán có thể hủy.") from None
     db.session.delete(invoice)
 
 
 # Xác nhận đã nhận tiền
 def confirm_payment(invoice_id, receptionist):
-    invoice = Invoice.query.filter_by(id=invoice_id).with_for_update().first()
-    if not invoice or invoice.payment_id is not None:
-        raise ValueError("Phiếu không tồn tại hoặc đã được thanh toán.")
-
+    member, invoice = lock_pending_invoice(invoice_id)
+    if invoice.amount < 0 or invoice.months <= 0:
+        raise ValueError("Thông tin số tiền hoặc thời hạn phiếu không hợp lệ.")
     today = dao.today_vn()
-    member = invoice.member
+    bills = paid_bills(member, lock=True)
     if invoice.upgrade_from_id:
-        previous = db.session.get(Invoice, invoice.upgrade_from_id)
-        if not previous or previous.member_code != member.code or not previous.payment_id or not previous.valid_until:
-            raise ValueError("Không tìm thấy gói tập được nâng cấp.")
+        previous = bills[0][0] if bills else None
+        if not previous or previous.id != invoice.upgrade_from_id:
+            raise ValueError("Gói cần nâng cấp đã thay đổi. Hãy hủy phiếu và đăng ký lại.")
         start = plan_start(previous)
         end = dao.expiry(start, invoice.months)
         if today >= previous.valid_until or today >= end:
             raise ValueError("Gói cần nâng cấp đã hết hạn. Hãy hủy phiếu và đăng ký lại.")
     else:
-        end = dao.expiry(today, invoice.months, dao.membership_end(member))
+        end = dao.expiry(today, invoice.months, coverage_end(member, bills))
     payment = Payment(member_code=member.code, amount=invoice.amount, paid_on=today)
     db.session.add(payment)
     db.session.flush()
 
     # Chỉ ghi nhận nếu phiếu vẫn đang chờ. Nếu không, route sẽ rollback cả khoản thu.
-    updated = Invoice.query.filter_by(id=invoice_id, payment_id=None).update({
+    updated = Invoice.query.filter_by(id=invoice_id, payment_id=None, pending_code=member.code).update({
         "payment_id": payment.id, "confirmed_by": receptionist.email,
         "valid_until": end, "pending_code": None
     })

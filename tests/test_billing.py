@@ -4,7 +4,7 @@ from unittest.mock import patch
 from tests.test_auth import AppTestCase
 from index import app
 from GymApp import dao, db
-from GymApp.models import Invoice, Member, Payment, User, UserRole, init_catalog
+from GymApp.models import Invoice, Member, Payment, Plan, User, UserRole, init_catalog
 from GymApp.services import billing
 
 
@@ -188,3 +188,52 @@ class BillingTest(AppTestCase):
             with app.app_context():
                 self.assertEqual(Invoice.query.count(), 0)
                 self.assertEqual(Member.query.count(), 2)
+
+    def test_all_package_lengths_and_confirm_once(self):
+        start = date(2026, 12, 1)
+        with app.app_context(), patch("GymApp.dao.today_vn", return_value=start):
+            init_catalog()
+            receptionist = User.query.filter_by(role=UserRole.RECEPTIONIST).one()
+            for n, months in enumerate((1, 3, 6, 12), 1):
+                member = Member(code=f"HV_T{n}", name="An", phone=f"091111111{n}",
+                                months=0, registered=start)
+                db.session.add(member)
+                invoice = billing.create_invoice(member, f"GT_{n:02}")
+                db.session.flush()
+                invoice_id, amount = invoice.id, invoice.amount
+                # Giá phiếu được giữ nguyên nếu QTV sửa bảng giá sau khi lập phiếu.
+                db.session.get(Plan, f"GT_{n:02}").price += 100000
+                db.session.commit()
+                payment_id = billing.confirm_payment(invoice_id, receptionist)
+                db.session.commit()
+                self.assertEqual(db.session.get(Payment, payment_id).amount, amount)
+                self.assertEqual(dao.membership_end(member), start + timedelta(days=30 * months))
+                with self.assertRaises(ValueError):
+                    billing.confirm_payment(invoice_id, receptionist)
+                db.session.rollback()
+            self.assertEqual(Payment.query.count(), 4)
+            self.assertEqual(dao.monthly_report(2026)["revenue"][11], 7200000)
+            self.assertEqual(dao.monthly_report(2026)["active"], 4)
+
+    def test_invalid_pending_not_counted(self):
+        today = date(2026, 12, 1)
+        with patch("GymApp.dao.today_vn", return_value=today), app.app_context():
+            init_catalog()
+            for n in range(2):
+                member = Member(code=f"HV_T{n}", name="An", phone=f"091111111{n}",
+                                months=0, registered=today)
+                db.session.add(member)
+                invoice = billing.create_invoice(member, "GT_01")
+                db.session.flush()
+                if n == 0:
+                    invoice.pending_code = None
+                else:
+                    invoice.amount = -1
+            db.session.commit()
+            receptionist = User.query.filter_by(role=UserRole.RECEPTIONIST).one()
+            for invoice_id in [invoice.id for invoice in Invoice.query.all()]:
+                with self.assertRaises(ValueError):
+                    billing.confirm_payment(invoice_id, receptionist)
+                db.session.rollback()
+            self.assertEqual(Payment.query.count(), 0)
+            self.assertEqual(dao.monthly_report(2026)["revenue"][11], 0)

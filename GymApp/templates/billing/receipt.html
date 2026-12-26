@@ -12,7 +12,7 @@
     {% if invoice %}
         <p>Gói tập <strong>{{ invoice.plan_name }} · {{ invoice.months }} tháng</strong></p>
         {% if invoice.upgrade_from_id %}<p>Thanh toán phần chênh lệch nâng cấp gói tập.</p>{% endif %}
-        <p>Ngày hết hạn {{ invoice.valid_until.strftime('%d/%m/%Y') }}</p>
+        <p>Ngày hết hạn {{ invoice.valid_until.strftime('%d/%m/%Y') if invoice.valid_until else 'Chưa ghi nhận' }}</p>
         {% if not invoice.is_demo %}
             <p class="text-break">Lễ tân xác nhận · {{ invoice.confirmed_by }}</p>
         {% endif %}
