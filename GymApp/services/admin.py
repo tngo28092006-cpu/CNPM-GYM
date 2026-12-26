@@ -64,7 +64,7 @@ def admin_page():
     page = min(pages, max(1, request.args.get("page", 1, type=int)))
     params = {f"f{i}": request.args.get(f"f{i}", "") for i in columns}
     return render_template("admin/index.html", **context, rows=rows[(page-1)*8:page*8],
-                           total=len(rows), filters=filters, query=query,
+                           filters=filters, query=query,
                            page=page, pages=pages, params=params)
 
 
