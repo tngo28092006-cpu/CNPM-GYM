@@ -77,85 +77,43 @@ body:has(.login) {
   min-height: 100svh;
   display: flex;
   flex-direction: column;
+  background:
+    radial-gradient(ellipse 50% 70% at 0 0, var(--bs-primary-bg-subtle), transparent),
+    radial-gradient(ellipse 50% 65% at 100% 95%, var(--bs-primary-bg-subtle), transparent),
+    var(--bs-tertiary-bg);
 }
 .login {
-  padding: 32px 16px;
-}
-.auth-shell {
-  display: grid;
-  grid-template-columns: minmax(0, 360px) minmax(0, 450px);
-  width: min(100%, 810px);
-  border: 1px solid var(--bs-border-color);
-  border-radius: 18px;
-  overflow: hidden;
-  background: white;
-  box-shadow: 0 12px 36px #18365312;
-}
-.auth-registration {
-  width: min(100%, 1050px);
-  grid-template-columns: minmax(0, 290px) minmax(0, 760px);
-}
-.auth-brand {
-  background: var(--gym-blue);
-  color: white;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 40px;
-  padding: 36px;
-  min-height: 460px;
-}
-.auth-wordmark {
-  font: italic 900 34px/1.1 Arial;
-  letter-spacing: -1px;
-}
-.auth-wordmark span {
-  color: #bdddff;
-}
-.auth-brand h2 {
-  font-weight: 700;
-  line-height: 1.2;
-  font-size: 32px;
-  letter-spacing: -0.6px;
-  margin-bottom: 14px;
-}
-.auth-brand p {
-  color: #e8f0ff;
+  padding: 32px 14px;
 }
 .signin {
-  width: 100%;
-  min-width: 0;
-  padding: 36px;
-  background: white;
+  max-width: 520px;
+  padding: 32px;
 }
-.signin h1 {
-  font-size: 28px;
-  margin-bottom: 6px;
+.signin.registration {
+  max-width: 720px;
 }
-.signin h1 + p {
-  margin-bottom: 24px;
-}
-.auth-registration .auth-brand {
-  min-height: 0;
-}
-.auth-registration .auth-brand h2 {
-  font-size: 27px;
-}
-.auth-registration .signin {
-  padding: 30px;
+.registration .logo {
+  margin-bottom: 16px;
 }
 .registration label {
   font-weight: 600;
   margin-bottom: 6px;
 }
-.registration .form-control, .registration .form-select {
-  min-height: 43px;
+.logo {
+  font-size: 44px;
+  line-height: 1;
+  letter-spacing: -2px;
+  margin-bottom: 24px;
 }
-.registration .form-label {
-  font-size: 14px;
+.logo span {
+  color: var(--bs-link-color);
 }
-.registration .row.g-3 {
-  --bs-gutter-y: 13px;
+.signin h1 {
+  font-size: clamp(24px, 4vw, 34px);
+  margin-bottom: 6px;
+}
+.signin h1 + p {
+  margin-bottom: 24px;
 }
 .field > * {
   min-height: 52px !important;
@@ -174,7 +132,9 @@ body:has(.login) {
 #eye {
   border-left: none !important;
 }
-.options, .signup, .signin .btn-link {
+.options,
+.signup,
+.signin .btn-link {
   font-size: 14px;
 }
 footer {
@@ -527,30 +487,23 @@ header.navbar {
   .dash {
     padding-top: 23px;
   }
-  .auth-shell {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 720px;
-  }
-  .auth-brand {
-    min-height: 0;
-    gap: 14px;
-    padding: 22px 26px;
-  }
-  .auth-brand h2, .auth-registration .auth-brand h2 {
-    font-size: 21px;
-    margin-bottom: 0;
-  }
-  .auth-brand p {
-    display: none;
-  }
-  .auth-wordmark {
-    font-size: 29px;
-  }
-  .signin, .auth-registration .signin {
-    padding: 27px;
-  }
 }
 @media (max-width: 740px) {
+  .login {
+    padding: 24px 12px 18px;
+  }
+  .signin {
+    padding: 24px 16px;
+  }
+  .logo {
+    font-size: 38px;
+  }
+  .options,
+  .signup,
+  .signin .btn-link,
+  footer {
+    font-size: 13px;
+  }
   #today {
     display: none;
   }
@@ -670,14 +623,5 @@ header.navbar {
   }
   .receipt-total strong {
     font-size: 21px;
-  }
-  .auth-shell {
-    border-radius: 13px;
-  }
-  .auth-brand {
-    padding: 20px;
-  }
-  .signin, .auth-registration .signin {
-    padding: 22px;
   }
 }
