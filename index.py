@@ -8,7 +8,7 @@ from GymApp.services import admin as admin_panel, billing, training
 from GymApp.services.demo import seed_demo
 from GymApp.services.mail import send_registration
 from GymApp.models import (Exercise, Invoice, Member, Payment,
-                           TrainingRule, User, UserRole, init_db)
+                           TrainingRule, UserRole, init_db)
 
 app = create_app()
 app.jinja_env.globals["today_vn"] = dao.today_vn
@@ -389,46 +389,6 @@ def update_expiry():
     """Tính lại hạn các gói đã thanh toán theo quy định 30 ngày/tháng."""
     count = billing.update_expiry()
     click.echo(f"Đã cập nhật ngày hết hạn của {count} hóa đơn.")
-
-
-# Tạo tài khoản QTV
-@app.cli.command("init-admin")
-@click.option("--email", prompt="Email")
-@click.option("--phone", prompt="Số điện thoại")
-@click.password_option()
-def init_admin(email, phone, password):
-    """Tạo tài khoản quản trị trên máy chạy ứng dụng."""
-    create_account(UserRole.ADMIN, email, phone, password)
-
-
-# Tạo tài khoản nhân viên
-@app.cli.command("init-staff")
-@click.argument("role", type=click.Choice(["receptionist", "cashier"]))
-@click.option("--email", prompt="Email")
-@click.option("--phone", prompt="Số điện thoại")
-@click.password_option()
-def init_staff(role, email, phone, password):
-    create_account(UserRole(role), email, phone, password)
-
-
-def create_account(role, email, phone, password):
-    email, phone = email.strip().lower(), phone.strip()
-    if not User.valid_email(email):
-        raise click.ClickException("Email không hợp lệ.")
-    if not User.valid_phone(phone) or not User.valid_password(password):
-        raise click.ClickException("Cần số điện thoại 9–15 chữ số và mật khẩu 8–128 ký tự.")
-    init_db()
-    if Member.query.filter_by(phone=phone).first():
-        raise click.ClickException("Số điện thoại đã được sử dụng.")
-    user = User(email=email, phone=phone, role=role)
-    user.set_password(password)
-    db.session.add(user)
-    try:
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        raise click.ClickException("Email hoặc số điện thoại đã được sử dụng.")
-    click.echo("Đã tạo tài khoản " + role.value)
 
 
 @app.cli.command("init-db")
