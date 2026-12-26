@@ -4,7 +4,6 @@ from datetime import date
 
 import click
 from flask.cli import with_appcontext
-from werkzeug.security import check_password_hash, generate_password_hash
 
 from GymApp import ROOT, db
 from GymApp.dao import expiry, today_vn
@@ -42,9 +41,9 @@ def create_demo_members(update_accounts=False):
                     db.session.rollback()
                     raise click.ClickException(f"{email} đã thuộc về tài khoản khác.")
                 user = member.user
-                if user.email != email or not check_password_hash(user.password_hash, item["password"]):
+                if user.email != email or not user.check_password(item["password"]):
                     user.email = email
-                    user.password_hash = generate_password_hash(item["password"])
+                    user.set_password(item["password"])
                     updated += 1
             continue
 
@@ -53,8 +52,8 @@ def create_demo_members(update_accounts=False):
             db.session.rollback()
             raise click.ClickException(f"{code} bị trùng mã, email hoặc số điện thoại. Không ghi đè dữ liệu.")
 
-        user = User(email=email, phone=phone, role=UserRole.MEMBER,
-                    password_hash=generate_password_hash(item["password"]))
+        user = User(email=email, phone=phone, role=UserRole.MEMBER)
+        user.set_password(item["password"])
         member = Member(code=code, name=item["name"], phone=phone,
                         registered=date.fromisoformat(item["registered"]), months=0, user=user, gender=item["gender"],
                         birth_year=item["birth_year"], trainer_id=trainers.get(item["trainer"]))

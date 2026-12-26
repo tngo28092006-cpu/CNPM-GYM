@@ -16,7 +16,7 @@
     {% for title, value in [
         ("Hội viên còn hạn hôm nay", report.active),
         ("Hội viên đăng ký " ~ period, report.registrations[month - 1]),
-        ("Doanh thu " ~ period, money(report.revenue[month - 1]))
+        ("Doanh thu " ~ period, report.revenue[month - 1]|money)
     ] %}
         <div class="col-md-4">
             <div class="card p-3 h-100">

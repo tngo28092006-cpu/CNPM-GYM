@@ -1,16 +1,13 @@
-import re
-
 import click
 from flask import abort, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
-from werkzeug.security import check_password_hash, generate_password_hash
 
 from GymApp import create_app, dao, db, login
 from GymApp.services import admin as admin_panel, billing, training
 from GymApp.services.demo import seed_demo
 from GymApp.services.mail import send_registration
-from GymApp.models import (Exercise, Invoice, Member, Payment, Plan,
+from GymApp.models import (Exercise, Invoice, Member, Payment,
                            TrainingRule, User, UserRole, init_db)
 
 app = create_app()
@@ -18,53 +15,6 @@ app.jinja_env.globals["today_vn"] = dao.today_vn
 app.add_template_filter(admin_panel.money, "money")
 login.user_loader(dao.get_user_by_id)
 app.cli.add_command(seed_demo)
-
-
-@app.cli.command("update-expiry")
-def update_expiry():
-    """Tính lại hạn các gói đã thanh toán theo quy định 30 ngày/tháng."""
-    count = billing.update_expiry()
-    click.echo(f"Đã cập nhật ngày hết hạn của {count} hóa đơn.")
-
-
-# QTV
-@app.cli.command("init-admin")
-@click.option("--email", prompt="Email")
-@click.option("--phone", prompt="Số điện thoại")
-@click.password_option()
-def init_admin(email, phone, password):
-    """Tạo tài khoản quản trị trên máy chạy ứng dụng."""
-    create_account(UserRole.ADMIN, email, phone, password)
-
-
-# Tạo tài khoản nhân viên
-@app.cli.command("init-staff")
-@click.argument("role", type=click.Choice(["receptionist", "cashier"]))
-@click.option("--email", prompt="Email")
-@click.option("--phone", prompt="Số điện thoại")
-@click.password_option()
-def init_staff(role, email, phone, password):
-    create_account(UserRole(role), email, phone, password)
-
-
-def create_account(role, email, phone, password):
-    email, phone = email.strip().lower(), phone.strip()
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(email) > 128:
-        raise click.ClickException("Email không hợp lệ.")
-    if not re.fullmatch(r"[0-9]{9,15}", phone) or not 8 <= len(password) <= 128:
-        raise click.ClickException("Cần số điện thoại 9–15 chữ số và mật khẩu 8–128 ký tự.")
-    init_db()
-    if Member.query.filter_by(phone=phone).first():
-        raise click.ClickException("Số điện thoại đã được sử dụng.")
-    user = User(email=email, phone=phone, role=role,
-                password_hash=generate_password_hash(password))
-    db.session.add(user)
-    try:
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        raise click.ClickException("Email hoặc số điện thoại đã được sử dụng.")
-    click.echo("Đã tạo tài khoản " + role.value)
 
 
 HOME = {
@@ -132,7 +82,23 @@ def register_view():
             return redirect(url_for("login_view"))
 
     return render_template("auth/register.html", error=error, today=dao.today_vn(),
-                           plans=Plan.query.order_by(Plan.months).all()), 400 if error else 200
+                           plans=dao.list_plans()), 400 if error else 200
+
+
+# Đăng xuất
+@app.post("/logout")
+@login_required
+def logout():
+    logout_user()
+    return redirect(url_for("login_view"))
+
+
+@app.after_request
+def private_pages(response):
+    if request.endpoint in ("login_view", "register_view", "admin", "reception", "cashier", "receipt",
+                            "member_home", "trainer_home", "reception_members"):
+        response.cache_control.no_store = True
+    return response
 
 
 # QTV
@@ -141,7 +107,7 @@ def register_view():
 def admin():
     if current_user.role != UserRole.ADMIN:
         abort(403)
-    return admin_panel.admin_page(), 200, {"Cache-Control": "no-store"}
+    return admin_panel.admin_page()
 
 
 @app.post("/admin/manage/<section>")
@@ -178,12 +144,6 @@ def reset_member_password():
     return redirect(url_for("admin", section="passwords"))
 
 
-@app.cli.command("init-db")
-def init_db_command():
-    init_db()
-    click.echo("Đã khởi tạo các bảng còn thiếu.")
-
-
 # Quy định tập luyện
 @app.post("/admin/rules")
 @login_required
@@ -200,22 +160,6 @@ def save_rule():
     return redirect(url_for("admin", section="rules"))
 
 
-# Đăng xuất
-@app.post("/logout")
-@login_required
-def logout():
-    logout_user()
-    return redirect(url_for("login_view"))
-
-
-@app.after_request
-def private_pages(response):
-    if request.endpoint in ("login_view", "register_view", "reception", "cashier", "receipt",
-                            "member_home", "trainer_home", "reception_members"):
-        response.cache_control.no_store = True
-    return response
-
-
 # Lễ tân
 @app.route("/reception", methods=["GET", "POST"])
 @login_required
@@ -224,10 +168,11 @@ def reception():
         abort(403)
 
     if request.method == "POST":
+        action = request.form.get("action")
         try:
-            if request.form.get("action") == "register":
+            if action == "register":
                 member = billing.register_member(request.form)
-            elif request.form.get("action") == "renew":
+            elif action == "renew":
                 key = request.form.get("member", "").strip()
                 member = Member.query.filter((Member.code == key) | (Member.phone == key)).first()
             else:
@@ -235,7 +180,7 @@ def reception():
             invoice = billing.create_invoice(member, request.form.get("plan", ""))
             db.session.commit()
             flash(f"Đã lập phiếu cho {invoice.member_name} ({invoice.member_code}).", "success")
-            if request.form.get("action") == "register":
+            if action == "register":
                 registration_notice(member, True)
             return redirect(url_for("reception"))
         except ValueError as error:
@@ -246,7 +191,7 @@ def reception():
             flash("Trùng thông tin hội viên hoặc đã có phiếu đang chờ.", "danger")
 
     return render_template("billing/reception.html", role="Lễ tân", today=dao.today_vn(),
-                           plans=Plan.query.order_by(Plan.months).all(),
+                           plans=dao.list_plans(),
                            pending=Invoice.query.options(db.joinedload(Invoice.member))
                            .filter_by(payment_id=None).order_by(Invoice.id.desc()).all())
 
@@ -263,6 +208,7 @@ def reception_members():
                            memberships=memberships, query=query)
 
 
+# Hủy phiếu tại quầy hoặc tài khoản hội viên
 @app.post("/invoices/<int:invoice_id>/cancel")
 @login_required
 def cancel_invoice(invoice_id):
@@ -330,18 +276,13 @@ def member_home():
     member = Member.query.filter_by(user_id=current_user.id).first_or_404()
     password_error = None
     if request.method == "POST":
-        current = request.form.get("current", "")
-        password = request.form.get("password", "")
-        if not check_password_hash(current_user.password_hash, current):
-            password_error = "Mật khẩu hiện tại không đúng."
-        elif not 8 <= len(password) <= 128 or not password.strip():
-            password_error = "Mật khẩu mới phải có từ 8 đến 128 ký tự."
-        elif password != request.form.get("confirm"):
-            password_error = "Mật khẩu xác nhận không khớp."
-        elif password == current:
-            password_error = "Mật khẩu mới phải khác mật khẩu hiện tại."
+        try:
+            current_user.change_password(request.form.get("current", ""),
+                                         request.form.get("password", ""),
+                                         request.form.get("confirm"))
+        except ValueError as error:
+            password_error = str(error)
         else:
-            current_user.password_hash = generate_password_hash(password)
             db.session.commit()
             flash("Đã đổi mật khẩu thành công.", "success")
             return redirect(url_for("member_home"))
@@ -440,6 +381,60 @@ def cancel_workout(workout_id):
         db.session.rollback()
         flash(str(error), "danger")
     return redirect(url_for("trainer_home"))
+
+
+# Lệnh quản lý CSDL và tài khoản
+@app.cli.command("update-expiry")
+def update_expiry():
+    """Tính lại hạn các gói đã thanh toán theo quy định 30 ngày/tháng."""
+    count = billing.update_expiry()
+    click.echo(f"Đã cập nhật ngày hết hạn của {count} hóa đơn.")
+
+
+# Tạo tài khoản QTV
+@app.cli.command("init-admin")
+@click.option("--email", prompt="Email")
+@click.option("--phone", prompt="Số điện thoại")
+@click.password_option()
+def init_admin(email, phone, password):
+    """Tạo tài khoản quản trị trên máy chạy ứng dụng."""
+    create_account(UserRole.ADMIN, email, phone, password)
+
+
+# Tạo tài khoản nhân viên
+@app.cli.command("init-staff")
+@click.argument("role", type=click.Choice(["receptionist", "cashier"]))
+@click.option("--email", prompt="Email")
+@click.option("--phone", prompt="Số điện thoại")
+@click.password_option()
+def init_staff(role, email, phone, password):
+    create_account(UserRole(role), email, phone, password)
+
+
+def create_account(role, email, phone, password):
+    email, phone = email.strip().lower(), phone.strip()
+    if not User.valid_email(email):
+        raise click.ClickException("Email không hợp lệ.")
+    if not User.valid_phone(phone) or not User.valid_password(password):
+        raise click.ClickException("Cần số điện thoại 9–15 chữ số và mật khẩu 8–128 ký tự.")
+    init_db()
+    if Member.query.filter_by(phone=phone).first():
+        raise click.ClickException("Số điện thoại đã được sử dụng.")
+    user = User(email=email, phone=phone, role=role)
+    user.set_password(password)
+    db.session.add(user)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise click.ClickException("Email hoặc số điện thoại đã được sử dụng.")
+    click.echo("Đã tạo tài khoản " + role.value)
+
+
+@app.cli.command("init-db")
+def init_db_command():
+    init_db()
+    click.echo("Đã khởi tạo các bảng còn thiếu.")
 
 
 # Khởi chạy

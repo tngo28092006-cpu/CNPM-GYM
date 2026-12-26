@@ -45,8 +45,8 @@
                                {% if required %}required{% endif %}></label>
 {% endmacro %}
 
-{% macro plan_select(plans, optional=false, prices=none) %}
-<select class="form-select" id="plan" name="plan" {% if not optional %}required{% endif %}>
+{% macro plan_select(plans, optional=false, prices=none, input_id="plan") %}
+<select class="form-select" id="{{ input_id }}" name="plan" {% if not optional %}required{% endif %}>
     <option value="">{{ 'Chọn gói sau' if optional else 'Chọn gói tập' }}</option>
     {% for plan in plans %}
         <option value="{{ plan.code }}" {% if request.form.get('plan') == plan.code %}selected{% endif %}>
@@ -54,4 +54,55 @@
         </option>
     {% endfor %}
 </select>
+{% endmacro %}
+
+{# Hồ sơ đăng ký hội viên trực tuyến và tại quầy #}
+{% macro member_fields(today, counter=false) %}
+{% set prefix = 'counter-' if counter else '' %}
+<div class="row g-3">
+    <div class="{{ 'col-12' if counter else 'col-sm-6' }}">
+        <label class="form-label" for="{{ prefix }}name">Họ và tên</label>
+        <input class="form-control" id="{{ prefix }}name" name="name" autocomplete="name" maxlength="80"
+               value="{{ request.form.get('name', '') }}" required>
+    </div>
+    <div class="{{ 'col-6' if counter else 'col-6 col-sm-3' }}">
+        <label class="form-label" for="{{ prefix }}gender">Giới tính</label>
+        <select class="form-select" id="{{ prefix }}gender" name="gender" required>
+            <option value="">Chọn</option>
+            {% for gender in ['Nam', 'Nữ', 'Khác'] %}
+                <option {% if request.form.get('gender') == gender %}selected{% endif %}>{{ gender }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="{{ 'col-6' if counter else 'col-6 col-sm-3' }}">
+        <label class="form-label" for="{{ prefix }}birth_year">Năm sinh</label>
+        <input class="form-control" type="number" id="{{ prefix }}birth_year" name="birth_year" min="1900"
+               max="{{ today.year }}" value="{{ request.form.get('birth_year', '') }}" required>
+    </div>
+    <div class="{{ 'col-12' if counter else 'col-sm-6' }}">
+        <label class="form-label" for="{{ prefix }}phone">Số điện thoại</label>
+        <input class="form-control" type="tel" id="{{ prefix }}phone" name="phone" autocomplete="tel"
+               pattern="[0-9]{9,15}" maxlength="15" title="Nhập từ 9 đến 15 chữ số"
+               value="{{ request.form.get('phone', '') }}" required>
+    </div>
+    <div class="{{ 'col-12' if counter else 'col-sm-6' }}">
+        <label class="form-label" for="{{ prefix }}email">Email</label>
+        <input class="form-control" type="email" id="{{ prefix }}email" name="email" autocomplete="email"
+               maxlength="128" value="{{ request.form.get('email', '') }}" required>
+    </div>
+    {% for field, title in [('password', 'Mật khẩu'), ('confirm', 'Nhập lại mật khẩu')] %}
+        <div class="col-sm-6">
+            <label class="form-label" for="{{ prefix }}new-{{ field }}">{{ title }}</label>
+            <div class="input-group">
+                <input class="form-control border-end-0" type="password" id="{{ prefix }}new-{{ field }}" name="{{ field }}"
+                       minlength="8" maxlength="128" autocomplete="new-password" required
+                       {% if field == 'password' %}placeholder="Từ 8 ký tự"{% endif %}>
+                <button type="button" class="btn border border-start-0" tabindex="-1"
+                        data-password="{{ prefix }}new-{{ field }}" aria-label="Hiện mật khẩu">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                </button>
+            </div>
+        </div>
+    {% endfor %}
+</div>
 {% endmacro %}

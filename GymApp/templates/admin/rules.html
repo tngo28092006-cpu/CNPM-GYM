@@ -1,9 +1,6 @@
 {# Quy định #}
 <form method="post" action="{{ url_for('save_rule') }}" class="card p-4 col-xl-7 mx-auto">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {% for category, message in get_flashed_messages(with_categories=true) %}
-        <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
-    {% endfor %}
     <label class="form-label fw-bold" for="max_days">Số ngày tập tối đa mỗi tuần</label>
     <select class="form-select" name="max_days" id="max_days">
         {% for n in range(1, 8) %}

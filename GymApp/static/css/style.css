@@ -38,17 +38,11 @@ a,
   font-size: 20px;
   line-height: 1;
 }
-h1,
-h3 {
+h1 {
   font-weight: 700;
   margin: 0;
-}
-h1 {
   font-size: clamp(25px, 2vw, 33px);
   letter-spacing: -0.7px;
-}
-h3 {
-  font-size: 17px;
 }
 small {
   color: var(--bs-secondary-color);
@@ -80,7 +74,7 @@ body:has(.login) {
   font-weight: 600;
   margin-bottom: 6px;
 }
-.registration .form-select, #plan, select[name="trainer_id"] {
+.registration .form-select, select[name="plan"], select[name="trainer_id"] {
   min-width: 0;
   text-overflow: ellipsis;
 }
@@ -174,6 +168,8 @@ aside button.btn:hover {
 }
 aside form {
   margin-top: auto;
+  border-top: 1px solid #ffffff24;
+  padding-top: 12px;
 }
 #shade {
   display: none;
@@ -236,10 +232,6 @@ header .btn:hover {
   border: 1px solid var(--bs-border-color);
   border-radius: 16px;
 }
-.tables .scroll {
-  border: 0;
-  border-radius: 0 0 16px 16px;
-}
 .table {
   font-size: 14px;
 }
@@ -270,7 +262,6 @@ header .btn:hover {
 .filters .save {
   margin-left: auto;
 }
-#content > h3,
 #content > .filters {
   margin: 20px 0 12px;
 }
@@ -353,11 +344,6 @@ header .btn:hover {
   .filters > * {
     flex: 1 1 auto;
   }
-  .tables .card > .d-flex {
-    padding: 13px;
-  }
-}
-@media (max-width: 740px) {
   .directory,
   .directory table,
   .directory tbody,
@@ -460,11 +446,7 @@ header .btn:hover {
     display: none;
   }
 }
-aside form {
-  border-top: 1px solid #ffffff24;
-  padding-top: 12px;
-}
-aside .nav-link.active, .btn-primary, .nav-pills .nav-link.active {
+.btn-primary, .nav-pills .nav-link.active {
   background: #175cd3;
   border-color: #175cd3;
   color: white;
@@ -505,12 +487,12 @@ aside .nav-link.active, .btn-primary, .nav-pills .nav-link.active {
   color: #d4e4ff;
   font-size: 14px;
 }
-.dash dt, .contact dt {
+.contact dt {
   color: #57677f;
   font-weight: 400;
   font-size: 14px;
 }
-.dash dd, .contact dd {
+.contact dd {
   font-weight: 600;
   margin: 4px 0 0;
 }

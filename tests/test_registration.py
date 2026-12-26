@@ -1,4 +1,5 @@
 import os
+import re
 from unittest.mock import patch
 
 from werkzeug.security import check_password_hash
@@ -131,3 +132,18 @@ class RegistrationTest(AppTestCase):
         self.assertNotIn(self.form["password"], mail.get_content())
         self.client.post("/reception", data=form)
         smtp.assert_called_once()
+
+    def test_shared_registration_fields(self):
+        fields = ("name", "gender", "birth_year", "phone", "email", "password", "confirm")
+        online = self.client.get("/register").text
+        self.login("receptionist@example.org")
+        counter = self.client.get("/reception").text
+        for page in (online, counter):
+            for field in fields:
+                self.assertIn(f'name="{field}"', page)
+            ids = re.findall(r'\bid="([^"]+)"', page)
+            self.assertEqual(len(ids), len(set(ids)))
+            self.assertIn('data-password=', page)
+        self.assertIn('id="register-plan"', counter)
+        self.assertIn('id="renew-plan"', counter)
+        self.assertIn('Chọn gói tập', counter)

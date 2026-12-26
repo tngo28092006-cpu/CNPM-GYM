@@ -218,7 +218,10 @@ class LoginTest(AppTestCase):
         from GymApp.models import Member, TrainingRule, Workout
         self.login("admin@example.org")
         token = self.token("/admin")
-        for n in [1, 0, 8, "abc"]:
+        response = self.client.post("/admin/rules", data=dict(csrf_token=token, max_days=1),
+                                    follow_redirects=True)
+        self.assertEqual(response.text.count("Đã lưu quy định tập luyện."), 1)
+        for n in [0, 8, "abc"]:
             self.client.post("/admin/rules", data=dict(csrf_token=token, max_days=n))
         with app.app_context():
             self.assertEqual(TrainingRule.weekly_limit(), 1)

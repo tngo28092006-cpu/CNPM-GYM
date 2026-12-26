@@ -1,9 +1,8 @@
 from datetime import date, datetime, timedelta, timezone
-from werkzeug.security import check_password_hash
 from sqlalchemy import case, event, extract, func, inspect
 
 from GymApp import db
-from GymApp.models import User, Member, Workout, Payment, TrainingRule, Invoice
+from GymApp.models import User, Member, Workout, Payment, TrainingRule, Invoice, Plan
 
 
 # Đăng nhập
@@ -14,7 +13,7 @@ def get_user_by_id(user_id):
 def auth_user(username, password):
     key = username.strip().lower()
     user = User.query.filter((User.email == key) | (User.phone == key)).first()
-    if user and check_password_hash(user.password_hash, password):
+    if user and user.check_password(password):
         return user
 
 
@@ -24,6 +23,11 @@ def now_vn():
 
 def today_vn():
     return now_vn().date()
+
+
+# Danh sách gói tập, sắp xếp theo thời hạn
+def list_plans(min_months=0):
+    return Plan.query.filter(Plan.months >= min_months).order_by(Plan.months).all()
 
 
 # Mỗi tháng tập có 30 ngày. Ngày hết hạn là ngày đầu tiên không còn được tập.

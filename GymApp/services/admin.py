@@ -1,8 +1,5 @@
-import re
-
 from flask import abort, render_template, request
 from flask_login import current_user
-from werkzeug.security import check_password_hash, generate_password_hash
 
 from GymApp import dao, db
 from GymApp.models import Exercise, Member, Plan, TrainingRule, User, UserRole, WorkoutExercise
@@ -34,7 +31,7 @@ def records(section):
                 for e in Exercise.query.order_by(Exercise.code)]
     if section == "plans":
         return [[p.code, p.name, f"{p.months} tháng", money(p.price), "Tập tự do", "Đang hoạt động"]
-                for p in Plan.query.order_by(Plan.months)]
+                for p in dao.list_plans()]
 
 
 # Trang quản trị
@@ -43,8 +40,7 @@ def admin_page():
     if section not in SECTIONS:
         abort(404)
     today = dao.today_vn()
-    context = dict(section=section, sections=SECTIONS, headers=HEADERS,
-                   today=today.strftime("%d/%m/%Y"))
+    context = dict(section=section, sections=SECTIONS, headers=HEADERS)
 
     if section == "stats":
         try:
@@ -54,7 +50,7 @@ def admin_page():
         if not 1 <= month <= 12:
             abort(400)
         return render_template("admin/index.html", **context, year=today.year, month=month,
-                               report=dao.monthly_report(today.year), money=money)
+                               report=dao.monthly_report(today.year))
 
     if section == "rules":
         return render_template("admin/index.html", **context, max_days=TrainingRule.weekly_limit())
@@ -84,31 +80,30 @@ def text(form, key, limit=80):
 
 
 # Tài khoản
-def account(form, phone):
+def update_profile(form):
     user = current_user
+    if not user.check_password(form.get("current", "")):
+        raise ValueError("Mật khẩu hiện tại không đúng.")
     email = text(form, "email", 128).lower()
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+    phone = text(form, "phone")
+    if not User.valid_email(email):
         raise ValueError("Email không hợp lệ.")
-    if not re.fullmatch(r"[0-9]{9,15}", phone):
+    if not User.valid_phone(phone):
         raise ValueError("Số điện thoại cần từ 9 đến 15 chữ số.")
+    if Member.query.filter_by(phone=phone).first():
+        raise ValueError("Số điện thoại đã thuộc về hội viên.")
     password = form.get("password", "")
     if password or form.get("confirm"):
-        if not 8 <= len(password) <= 128 or password != form.get("confirm"):
+        if not User.valid_password(password) or password != form.get("confirm"):
             raise ValueError("Mật khẩu cần 8–128 ký tự và xác nhận trùng khớp.")
-        user.password_hash = generate_password_hash(password)
+        user.set_password(password)
     user.email, user.phone = email, phone
-    return user
 
 
 # QTV
 def change(section, form):
     if section == "profile":
-        if not check_password_hash(current_user.password_hash, form.get("current", "")):
-            raise ValueError("Mật khẩu hiện tại không đúng.")
-        phone = text(form, "phone")
-        if Member.query.filter_by(phone=phone).first():
-            raise ValueError("Số điện thoại đã thuộc về hội viên.")
-        account(form, phone)
+        update_profile(form)
         return
 
     code = text(form, "code", 32)
@@ -145,7 +140,7 @@ def change(section, form):
 
 # Cấp lại mật khẩu hội viên
 def reset_member_password(form):
-    if not check_password_hash(current_user.password_hash, form.get("current", "")):
+    if not current_user.check_password(form.get("current", "")):
         raise ValueError("Mật khẩu quản trị viên không đúng.")
     key = text(form, "member", 128)
     member = Member.query.join(User, Member.user_id == User.id).filter(
@@ -155,7 +150,7 @@ def reset_member_password(form):
     if not member:
         raise ValueError("Không tìm thấy tài khoản hội viên.")
     password = form.get("password", "")
-    if not password.strip() or not 8 <= len(password) <= 128 or password != form.get("confirm"):
+    if not User.valid_password(password) or password != form.get("confirm"):
         raise ValueError("Mật khẩu cần 8–128 ký tự và xác nhận trùng khớp.")
-    member.user.password_hash = generate_password_hash(password)
+    member.user.set_password(password)
     return member

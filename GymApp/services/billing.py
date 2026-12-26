@@ -1,7 +1,4 @@
-import re
 from datetime import timedelta
-
-from werkzeug.security import generate_password_hash
 
 from GymApp import dao, db
 from GymApp.models import Invoice, Member, Payment, Plan, User, UserRole
@@ -16,11 +13,11 @@ def register_member(form):
     gender = form.get("gender")
     year = form.get("birth_year", type=int)
 
-    if not 1 <= len(name) <= 80 or not re.fullmatch(r"[0-9]{9,15}", phone):
+    if not 1 <= len(name) <= 80 or not User.valid_phone(phone):
         raise ValueError("Kiểm tra họ tên và số điện thoại (9–15 chữ số).")
-    if len(email) > 128 or not re.fullmatch(r"[\w.+%-]+@[\w.-]+\.[a-z]{2,}", email):
+    if not User.valid_email(email):
         raise ValueError("Email không hợp lệ.")
-    if not password.strip() or not 8 <= len(password) <= 128:
+    if not User.valid_password(password):
         raise ValueError("Mật khẩu cần 8–128 ký tự và không được chỉ chứa khoảng trắng.")
     if password != form.get("confirm"):
         raise ValueError("Mật khẩu xác nhận không khớp.")
@@ -30,8 +27,8 @@ def register_member(form):
     if duplicate or Member.query.filter_by(phone=phone).first():
         raise ValueError("Email hoặc số điện thoại đã được sử dụng.")
 
-    user = User(email=email, phone=phone, role=UserRole.MEMBER,
-                password_hash=generate_password_hash(password))
+    user = User(email=email, phone=phone, role=UserRole.MEMBER)
+    user.set_password(password)
     db.session.add(user)
     db.session.flush()
 
@@ -46,6 +43,11 @@ def register_member(form):
     return member
 
 
+# Ngày bắt đầu của gói ghi trên hóa đơn đã thanh toán
+def plan_start(invoice):
+    return invoice.valid_until - timedelta(days=invoice.months * 30)
+
+
 # Nâng cấp trong 3 ngày tính từ thanh toán gói đang tập
 def upgrade_offer(member):
     today = dao.today_vn()
@@ -55,7 +57,7 @@ def upgrade_offer(member):
     if not latest or not latest.valid_until:
         return None, 0
 
-    start = latest.valid_until - timedelta(days=latest.months * 30)
+    start = plan_start(latest)
     if not start <= today < latest.valid_until:
         return None, 0
 
@@ -82,7 +84,7 @@ def membership_info(member):
              .order_by(Invoice.valid_until, Invoice.id).all())
     replaced = {bill.upgrade_from_id for bill in bills if bill.upgrade_from_id}
     periods = [
-        dict(months=bill.months, start=bill.valid_until - timedelta(days=30 * bill.months),
+        dict(months=bill.months, start=plan_start(bill),
              end=bill.valid_until)
         for bill in bills if bill.id not in replaced
     ]
@@ -97,9 +99,8 @@ def membership_info(member):
         # Hồ sơ cũ đã gia hạn nhưng kỳ tập trước chưa có hóa đơn.
         current = dict(months=None, start=member.registered, end=queued[0]["start"])
     period = current or previous or dict(months=0, end=coverage_end, start=member.registered)
-    return dict(**period, active=period["start"] <= today < period["end"] and
-                (bool(period["months"]) or current is not None),
-                queued=queued, coverage_end=coverage_end)
+    active = current is not None and current["start"] <= today < current["end"]
+    return dict(**period, active=active, queued=queued, coverage_end=coverage_end)
 
 
 # Danh sách hội viên tại quầy
@@ -113,11 +114,14 @@ def member_directory(query):
     return rows.order_by(Member.registered.desc(), Member.code)
 
 
+# Không hạ gói khi còn thời hạn đã mua
+def minimum_months(member):
+    return member.months if dao.today_vn() < dao.membership_end(member) else 0
+
+
 # Các gói hội viên được đăng ký và số tiền dự kiến phải trả
 def plan_options(member):
-    plans = Plan.query.order_by(Plan.months).all()
-    if dao.today_vn() < dao.membership_end(member):
-        plans = [plan for plan in plans if plan.months >= member.months]
+    plans = dao.list_plans(minimum_months(member))
     previous, credit = upgrade_offer(member)
     prices = {plan.code: max(0, plan.price - credit)
               for plan in plans if previous and plan.months > previous.months}
@@ -134,7 +138,7 @@ def create_invoice(member, plan_code):
     if Invoice.query.filter_by(pending_code=member.code).first():
         raise ValueError("Hội viên đã có phiếu chờ thanh toán.")
 
-    if dao.today_vn() < dao.membership_end(member) and plan.months < member.months:
+    if plan.months < minimum_months(member):
         raise ValueError("Không được đăng ký gói thấp hơn gói đã mua gần nhất khi còn thời hạn tập.")
 
     previous, credit = upgrade_offer(member)
@@ -171,7 +175,7 @@ def confirm_payment(invoice_id, receptionist):
         previous = db.session.get(Invoice, invoice.upgrade_from_id)
         if not previous or previous.member_code != member.code or not previous.payment_id or not previous.valid_until:
             raise ValueError("Không tìm thấy gói tập được nâng cấp.")
-        start = previous.valid_until - timedelta(days=previous.months * 30)
+        start = plan_start(previous)
         end = dao.expiry(start, invoice.months)
         if today >= previous.valid_until or today >= end:
             raise ValueError("Gói cần nâng cấp đã hết hạn. Hãy hủy phiếu và đăng ký lại.")

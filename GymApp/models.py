@@ -1,9 +1,10 @@
 import json
+import re
 from enum import Enum
 
 import click
 from sqlalchemy import inspect
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from flask_login import UserMixin
 
@@ -37,6 +38,35 @@ class User(UserMixin, db.Model):
         nullable=False,
         default=UserRole.MEMBER,
     )
+
+    @staticmethod
+    def valid_email(email):
+        return len(email) <= 128 and bool(re.fullmatch(r"[\w.+%-]+@[\w.-]+\.[a-z]{2,}", email))
+
+    @staticmethod
+    def valid_phone(phone):
+        return bool(re.fullmatch(r"[0-9]{9,15}", phone))
+
+    @staticmethod
+    def valid_password(password):
+        return 8 <= len(password) <= 128 and bool(password.strip())
+
+    def set_password(self, password):
+        self.password_hash = generate_password_hash(password)
+
+    def check_password(self, password):
+        return check_password_hash(self.password_hash, password)
+
+    def change_password(self, current, password, confirm):
+        if not self.check_password(current):
+            raise ValueError("Mật khẩu hiện tại không đúng.")
+        if not self.valid_password(password):
+            raise ValueError("Mật khẩu mới phải có từ 8 đến 128 ký tự.")
+        if password != confirm:
+            raise ValueError("Mật khẩu xác nhận không khớp.")
+        if password == current:
+            raise ValueError("Mật khẩu mới phải khác mật khẩu hiện tại.")
+        self.set_password(password)
 
 
 # Hội viên
@@ -198,10 +228,10 @@ def create_users():
 
     password = click.prompt("Mật khẩu chung cho QTV và nhân viên mới (8–128 ký tự)", type=str, hide_input=True,
                             confirmation_prompt="Nhập lại mật khẩu mẫu")
-    if not password.strip() or not 8 <= len(password) <= 128:
+    if not User.valid_password(password):
         raise click.ClickException("Mật khẩu phải có từ 8 đến 128 ký tự.")
     for user in pending:
-        user.password_hash = generate_password_hash(password)
+        user.set_password(password)
         db.session.add(user)
     db.session.commit()
     for user in pending:
