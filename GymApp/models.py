@@ -3,13 +3,11 @@ import re
 from enum import Enum
 
 import click
-from sqlalchemy import inspect
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from flask_login import UserMixin
 
 from GymApp import ROOT, create_app, db, init_mysql
-from GymApp.services.upgrade_db import needs_upgrade
 
 
 # Phân quyền
@@ -240,11 +238,6 @@ def create_users():
 
 # Khởi tạo CSDL
 def init_db():
-    tables = inspect(db.engine).get_table_names()
-    if "gym_member_info" in tables or "gym_member_trainers" in tables:
-        raise click.ClickException("CSDL hội viên còn cấu trúc cũ. Gộp hội viên bằng phiên bản trước khi nâng cấp.")
-    if needs_upgrade(db.engine):
-        raise click.ClickException("Dừng Flask và chạy python -m GymApp.services.upgrade_db trước.")
     db.create_all()
     init_catalog()
 
