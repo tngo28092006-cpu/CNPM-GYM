@@ -18,5 +18,30 @@
     </head>
     <body>
         {% block body %}{% endblock %}
+        {# Thông báo dùng chung #}
+        {% set messages = get_flashed_messages(with_categories=true) %}
+        {% if error|default(none) %}
+            {% set messages = messages + [('danger', error)] %}
+        {% endif %}
+        {% if messages %}
+            <div class="modal fade" id="notification" tabindex="-1" aria-labelledby="notification-title">
+                <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2 class="fs-5 mb-0" id="notification-title">Thông báo</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                        </div>
+                        <div class="modal-body d-grid gap-2">
+                            {% for category, message in messages %}
+                                <p class="alert alert-{{ category }} mb-0">{{ message }}</p>
+                            {% endfor %}
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Đóng</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
     </body>
 </html>

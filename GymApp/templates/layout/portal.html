@@ -21,9 +21,6 @@
         </button>
     </header>
     <main class="dash container-fluid">
-        {% for category, message in get_flashed_messages(with_categories=true) %}
-            <div role="alert" class="alert alert-{{ category }}">{{ message }}</div>
-        {% endfor %}
         <div class="heading mb-4 d-flex align-items-center justify-content-between gap-2">
             <div>
                 <h1>{{ label }}</h1>

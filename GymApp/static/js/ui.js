@@ -12,6 +12,10 @@ for (const eye of document.querySelectorAll("[data-password]")) {
   };
 }
 
+// Thông báo dùng chung
+const notification = $("#notification");
+if (notification) bootstrap.Modal.getOrCreateInstance(notification).show();
+
 // Đổi mật khẩu hội viên
 const passwordDialog = $("#change-password");
 if (passwordDialog) {
@@ -23,5 +27,9 @@ if (passwordDialog) {
     passwordDialog.querySelector("form").reset();
     if (error) error.remove();
   });
-  if (error) bootstrap.Modal.getOrCreateInstance(passwordDialog).show();
+  if (error) {
+    const showPassword = () => bootstrap.Modal.getOrCreateInstance(passwordDialog).show();
+    if (notification) notification.addEventListener("hidden.bs.modal", showPassword, { once: true });
+    else showPassword();
+  }
 }

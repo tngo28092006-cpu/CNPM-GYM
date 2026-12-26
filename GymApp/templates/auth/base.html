@@ -5,10 +5,6 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="logo text-center fw-bold fst-italic">NPT<span>GYM</span></div>
             {% block heading %}{% endblock %}
-            {% for category, message in get_flashed_messages(with_categories=true) %}
-                <p class="alert alert-{{ category }}" role="status">{{ message }}</p>
-            {% endfor %}
-            {% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
             {% block fields %}{% endblock %}
         </form>
     </main>
