@@ -117,15 +117,20 @@ def membership_info(member):
     return dict(**period, active=active, queued=queued, coverage_end=coverage_end)
 
 
-# Không hạ gói khi còn thời hạn đã mua
-def minimum_months(member, end):
-    return member.months if dao.today_vn() < end else 0
+# Khi còn hạn, chỉ gia hạn gói cao hơn gói đã mua gần nhất
+def validate_renewal(member, months, bills):
+    if dao.today_vn() >= coverage_end(member, bills):
+        return
+    if months < member.months:
+        raise ValueError("Không thể gia hạn gói thấp hơn khi chưa hết hạn.")
+    if months == member.months:
+        raise ValueError("Không thể gia hạn cùng gói khi chưa hết hạn. Vui lòng chọn gói cao hơn.")
 
 
-# Các gói hội viên được đăng ký và số tiền dự kiến phải trả
+# Hiển thị tất cả gói, kiểm tra quy định khi hội viên đăng ký
 def plan_options(member):
     bills = paid_bills(member)
-    plans = dao.list_plans(minimum_months(member, coverage_end(member, bills)))
+    plans = dao.list_plans()
     previous, credit = upgrade_offer(member, bills)
     prices = {plan.code: max(0, plan.price - credit)
               for plan in plans if previous and plan.months > previous.months}
@@ -152,8 +157,7 @@ def create_invoice(member, plan_code):
         raise ValueError("Hội viên đã có phiếu chờ thanh toán.")
 
     bills = paid_bills(member, lock=True)
-    if plan.months < minimum_months(member, coverage_end(member, bills)):
-        raise ValueError("Không được đăng ký gói thấp hơn gói đã mua gần nhất khi còn thời hạn tập.")
+    validate_renewal(member, plan.months, bills)
 
     previous, credit = upgrade_offer(member, bills)
     upgrading = previous is not None and plan.months > previous.months
@@ -197,6 +201,7 @@ def confirm_payment(invoice_id, receptionist):
         raise ValueError("Thông tin số tiền hoặc thời hạn phiếu không hợp lệ.")
     today = dao.today_vn()
     bills = paid_bills(member, lock=True)
+    validate_renewal(member, invoice.months, bills)
     if invoice.upgrade_from_id:
         previous = bills[0][0] if bills else None
         if not previous or previous.id != invoice.upgrade_from_id:

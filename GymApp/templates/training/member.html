@@ -73,16 +73,17 @@
                     <button class="btn btn-outline-danger">Hủy phiếu</button>
                 </form>
             {% else %}
+                {% set has_plan = membership.coverage_end > today_vn() and member.months > 0 %}
                 <h2 class="panel-title">
                     <i class="bi bi-credit-card"></i>
-                    <label for="plan">{{ 'Gia hạn gói tập' if active else 'Đăng ký gói tập' }}</label>
+                    <label for="plan">{{ 'Gia hạn gói tập' if has_plan else 'Đăng ký gói tập' }}</label>
                 </h2>
                 <form method="post" action="{{ url_for('register_plan') }}" class="d-flex flex-column flex-sm-row gap-2">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     {{ plan_select(plans, prices=prices) }}
-                    <button class="btn btn-primary flex-shrink-0">{{ 'Gia hạn' if active else 'Đăng ký' }}</button>
+                    <button class="btn btn-primary flex-shrink-0">{{ 'Gia hạn' if has_plan else 'Đăng ký' }}</button>
                 </form>
-                <small class="mt-2">Thanh toán tại quầy lễ tân.{% if active %} Nâng cấp gói đang tập trong 3 ngày chỉ trả phần chênh lệch khi chưa có gói gia hạn. Các gói khác nối tiếp thời hạn đã mua.{% endif %}</small>
+                <small class="mt-2">Thanh toán tại quầy lễ tân.{% if has_plan %} Chỉ gia hạn gói cao hơn gói đã mua gần nhất ({{ member.months }} tháng). Nâng cấp trong 3 ngày chỉ trả phần chênh lệch nếu chưa có gói gia hạn; sau đó gói mới nối tiếp thời hạn đã mua.{% endif %}</small>
             {% endif %}
         </section>
     </div>
