@@ -383,14 +383,7 @@ def cancel_workout(workout_id):
     return redirect(url_for("trainer_home"))
 
 
-# Lệnh quản lý CSDL và tài khoản
-@app.cli.command("update-expiry")
-def update_expiry():
-    """Tính lại hạn các gói đã thanh toán theo quy định 30 ngày/tháng."""
-    count = billing.update_expiry()
-    click.echo(f"Đã cập nhật ngày hết hạn của {count} hóa đơn.")
-
-
+# Khởi tạo các bảng còn thiếu
 @app.cli.command("init-db")
 def init_db_command():
     init_db()

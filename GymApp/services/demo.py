@@ -13,15 +13,11 @@ from GymApp.services.admin import money
 MEMBERS = ROOT / "GymApp/data/member.json"
 
 
-# Nhận diện hội viên mẫu theo mã, số điện thoại và các email đã dùng.
+# Nhận diện hội viên mẫu theo thông tin hiện tại trong member.json.
 def matches_demo(member, item):
-    emails = [item["email"], f"nptgym261demo{item['code'][3:]}@gmail.com"]
-    number = int(item["code"][3:]) - 900
-    if 1 <= number <= 10:
-        emails.append(f"hv{number:02}@nptgym.test")
     return (member and member.user and member.user.role == UserRole.MEMBER
-            and member.user.email in emails and member.user.phone == item["phone"]
-            and member.phone == item["phone"])
+            and member.user.email == item["email"]
+            and member.user.phone == item["phone"] and member.phone == item["phone"])
 
 
 # Hội viên mẫu, chỉ dùng khi chạy với --members hoặc --update-accounts
@@ -35,16 +31,9 @@ def create_demo_members(update_accounts=False):
         phone = item["phone"]
         member = db.session.get(Member, code)
         if matches_demo(member, item):
-            if update_accounts:
-                existing = User.query.filter_by(email=email).first()
-                if existing and existing.id != member.user_id:
-                    db.session.rollback()
-                    raise click.ClickException(f"{email} đã thuộc về tài khoản khác.")
-                user = member.user
-                if user.email != email or not user.check_password(item["password"]):
-                    user.email = email
-                    user.set_password(item["password"])
-                    updated += 1
+            if update_accounts and not member.user.check_password(item["password"]):
+                member.user.set_password(item["password"])
+                updated += 1
             continue
 
         existing = User.query.filter((User.email == email) | (User.phone == phone)).first()
@@ -115,7 +104,7 @@ def create_demo_revenue():
 @click.command("seed-demo")
 @click.option("--members", is_flag=True, help="Thêm hội viên từ member.json.")
 @click.option("--revenue", is_flag=True, help="Thêm doanh thu cho hội viên mẫu.")
-@click.option("--update-accounts", is_flag=True, help="Đồng bộ email và mật khẩu của hội viên mẫu từ member.json.")
+@click.option("--update-accounts", is_flag=True, help="Đồng bộ mật khẩu của hội viên mẫu khớp member.json.")
 @with_appcontext
 def seed_demo(members, revenue, update_accounts):
     """Nạp dữ liệu thử nghiệm."""

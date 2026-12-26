@@ -233,30 +233,6 @@ def confirm_payment(invoice_id, receptionist):
     return payment.id
 
 
-# Tính lại hạn các hóa đơn cũ theo thứ tự thanh toán của từng hội viên
-def update_expiry():
-    rows = db.session.query(Invoice, Payment.paid_on).join(
-        Payment, Invoice.payment_id == Payment.id
-    ).order_by(Invoice.member_code, Payment.paid_on, Payment.id)
-    ends = {}
-    invoice_ends = {}
-    changed = 0
-    for invoice, paid_on in rows:
-        code = invoice.member_code
-        if invoice.upgrade_from_id:
-            previous = db.session.get(Invoice, invoice.upgrade_from_id)
-            start = invoice_ends[previous.id] - timedelta(days=previous.months * 30)
-            ends[code] = dao.expiry(start, invoice.months)
-        else:
-            ends[code] = dao.expiry(paid_on, invoice.months, ends.get(code))
-        invoice_ends[invoice.id] = ends[code]
-        if invoice.valid_until != ends[code]:
-            invoice.valid_until = ends[code]
-            changed += 1
-    db.session.commit()
-    return changed
-
-
 # Lịch sử thu tiền, gồm cả giao dịch trước khi có bảng hóa đơn
 def history(query):
     rows = db.session.query(Payment, Invoice, Member).outerjoin(

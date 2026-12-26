@@ -1,5 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
-from sqlalchemy import case, event, extract, func, inspect
+from sqlalchemy import event, extract, func, inspect
 
 from GymApp import db
 from GymApp.models import User, Member, Workout, Payment, TrainingRule, Invoice, Plan
@@ -91,14 +91,10 @@ def monthly_report(year):
         registrations[int(number) - 1] = count
 
     month = extract("month", Payment.paid_on)
-    demo_amount = case((Invoice.confirmed_by == Invoice.DEMO, Payment.amount), else_=0)
-    rows = db.session.query(month, func.sum(Payment.amount), func.sum(demo_amount)).outerjoin(
-        Invoice, Invoice.payment_id == Payment.id
-    ).filter(Payment.paid_on.between(first, last)).group_by(month).all()
-    demo_total = 0
-    for number, amount, sample in rows:
+    rows = db.session.query(month, func.sum(Payment.amount)).filter(
+        Payment.paid_on.between(first, last)).group_by(month).all()
+    for number, amount in rows:
         revenue[int(number) - 1] = int(amount)
-        demo_total += int(sample)
 
     # Hạn gói từ hóa đơn đã thu; hồ sơ cũ chưa có hóa đơn tính 30 ngày/tháng.
     ends = db.session.query(Invoice.member_code, func.max(Invoice.valid_until).label("end")).filter(
@@ -114,4 +110,4 @@ def monthly_report(year):
     ).scalar()
 
     return dict(labels=[f"T{n}" for n in range(1, 13)], registrations=registrations,
-                revenue=revenue, active=active, demo_total=demo_total)
+                revenue=revenue, active=active)
