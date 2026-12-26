@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 
 from GymApp import create_app, dao, db, login
 from GymApp.services import admin as admin_panel, billing, training
-from GymApp.services.demo import seed_demo
+from GymApp.services.seed_data import seed_demo
 from GymApp.services.mail import send_registration
 from GymApp.models import (Exercise, Invoice, Member, Payment,
                            TrainingRule, UserRole, init_db)
