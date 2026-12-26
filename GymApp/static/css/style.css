@@ -398,9 +398,6 @@ header.navbar {
   padding: 16px;
   margin-bottom: 10px;
 }
-.pending-row:last-child {
-  margin-bottom: 0;
-}
 .verified-member {
   background: #f3f8ff;
   border-color: #c7dcfa !important;

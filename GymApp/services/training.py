@@ -2,8 +2,7 @@ import json
 from datetime import date, timedelta
 
 from GymApp import ROOT, dao, db
-from GymApp.models import (Employee, Exercise, Member, User, UserRole,
-                           Workout, WorkoutExercise)
+from GymApp.models import Exercise, Member, User, UserRole, Workout, WorkoutExercise
 
 
 # Tên hiển thị của HLV
@@ -14,21 +13,19 @@ TRAINER_NAMES = {
 }
 
 
-def trainer_name(email, name=None):
-    return name or TRAINER_NAMES.get(email) or email.split("@")[0]
+def trainer_name(email):
+    return TRAINER_NAMES.get(email) or email.split("@")[0]
 
 
 def display_name(trainer):
-    employee = Employee.query.filter_by(user_id=trainer.id).first()
-    return trainer_name(trainer.email, employee.name if employee else None)
+    return trainer_name(trainer.email)
 
 
 # Chọn HLV cá nhân
 def trainers():
-    rows = (db.session.query(User.id, User.email, Employee.name)
-            .outerjoin(Employee, Employee.user_id == User.id)
+    rows = (db.session.query(User.id, User.email)
             .filter(User.role == UserRole.TRAINER).order_by(User.id).all())
-    return [dict(id=row.id, name=trainer_name(row.email, row.name)) for row in rows]
+    return [dict(id=row.id, name=trainer_name(row.email)) for row in rows]
 
 
 def select_trainer(member, trainer_id):

@@ -27,7 +27,7 @@
 </section>
 {% endmacro %}
 
-{% macro password_fields(required=false) %}
+{% macro password_fields() %}
 <label>Mật khẩu mới<input class="form-control"
                           name="password"
                           type="password"
@@ -35,14 +35,14 @@
                           maxlength="128"
                           autocomplete="new-password"
                           placeholder="Ít nhất 8 ký tự"
-                          {% if required %}required{% endif %}></label>
+                          required></label>
 <label>Xác nhận mật khẩu<input class="form-control"
                                name="confirm"
                                type="password"
                                minlength="8"
                                maxlength="128"
                                autocomplete="new-password"
-                               {% if required %}required{% endif %}></label>
+                               required></label>
 {% endmacro %}
 
 {% macro plan_select(plans, optional=false, prices=none, input_id="plan") %}

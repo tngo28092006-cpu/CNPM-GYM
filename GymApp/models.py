@@ -104,15 +104,6 @@ class Payment(db.Model):
     member_code = db.Column(db.String(32))
 
 
-# Nhân viên
-class Employee(db.Model):
-    __tablename__ = "gym_employees"
-    code = db.Column(db.String(32), primary_key=True)
-    name = db.Column(db.String(80), nullable=False)
-    user_id = db.Column(db.ForeignKey("gym_users.id"), nullable=False, unique=True)
-    user = db.relationship(User, lazy="joined")
-
-
 # Gói tập
 class Plan(db.Model):
     __tablename__ = "gym_plans"

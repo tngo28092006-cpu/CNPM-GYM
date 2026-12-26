@@ -1,6 +1,7 @@
 {% extends "layout/portal.html" %}
 {% set role = 'Quản trị viên' %}
-{% set label, icon, subtitle = sections[section] %}
+{% set label = sections[section][0] %}
+{% set subtitle = sections[section][2] %}
 
 {% block navigation %}
 <nav class="admin-nav nav nav-pills flex-wrap justify-content-center gap-2 mx-auto" aria-label="Chức năng quản trị">

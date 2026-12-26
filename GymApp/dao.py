@@ -17,17 +17,13 @@ def auth_user(username, password):
         return user
 
 
-def now_vn():
-    return datetime.now(timezone(timedelta(hours=7)))
-
-
 def today_vn():
-    return now_vn().date()
+    return datetime.now(timezone(timedelta(hours=7))).date()
 
 
 # Danh sách gói tập, sắp xếp theo thời hạn
-def list_plans(min_months=0):
-    return Plan.query.filter(Plan.months >= min_months).order_by(Plan.months).all()
+def list_plans():
+    return Plan.query.filter(Plan.months >= 0).order_by(Plan.months).all()
 
 
 # Mỗi tháng tập có 30 ngày. Ngày hết hạn là ngày đầu tiên không còn được tập.

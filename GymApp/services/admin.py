@@ -14,7 +14,7 @@ SECTIONS = {
 }
 
 HEADERS = {
-    "plans": ["Mã gói", "Tên gói tập", "Thời hạn", "Giá (VNĐ)", "Mô tả", "Trạng thái"],
+    "plans": ["Mã gói", "Tên gói tập", "Thời hạn", "Giá (VNĐ)"],
     "moves": ["Mã bài tập", "Tên bài tập", "Nhóm cơ", "Dụng cụ", "Trạng thái"],
 }
 
@@ -29,7 +29,7 @@ def records(section):
         return [[e.code, e.name, e.muscle, e.equipment, e.status]
                 for e in Exercise.query.order_by(Exercise.code)]
     if section == "plans":
-        return [[p.code, p.name, f"{p.months} tháng", money(p.price), "Tập tự do", "Đang hoạt động"]
+        return [[p.code, p.name, f"{p.months} tháng", money(p.price)]
                 for p in dao.list_plans()]
 
 

@@ -1,4 +1,3 @@
-import click
 from flask import abort, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
@@ -373,13 +372,6 @@ def cancel_workout(workout_id):
         db.session.rollback()
         flash(str(error), "danger")
     return redirect(url_for("trainer_home"))
-
-
-# Khởi tạo các bảng còn thiếu
-@app.cli.command("init-db")
-def init_db_command():
-    init_db()
-    click.echo("Đã khởi tạo các bảng còn thiếu.")
 
 
 # Khởi chạy
