@@ -1,21 +1,28 @@
 {# Bộ lọc #}
-<div class="filters d-flex flex-wrap align-items-center gap-2 mb-3">
-    {% for i, values in filters.items() %}
-        <select class="form-select"
-                form="search"
-                name="f{{ i }}"
-                aria-label="{{ headers[section][i] }}">
-            <option value="">Tất cả {{ headers[section][i]|lower }}</option>
-            {% for value in values %}
-                <option {% if params['f' ~ i] == value %}selected{% endif %}>{{ value }}</option>
-            {% endfor %}
-        </select>
-    {% endfor %}
-    {% if section == "moves" %}
-        <button class="btn btn-primary save"
-                data-bs-toggle="modal"
-                data-bs-target="#create"><i class="bi bi-plus-lg" aria-hidden="true"></i>Thêm {{ label|lower }}</button>
-    {% endif %}
+<div class="table-tools d-flex flex-wrap align-items-center gap-2 mb-3">
+    <form class="search input-group" id="search" method="get">
+        <input type="hidden" name="section" value="{{ section }}">
+        <button class="btn border" aria-label="Tìm kiếm"><i class="bi bi-search"></i></button>
+        <input class="form-control" type="search" name="q" value="{{ query }}" placeholder="Tìm {{ label|lower }}…" aria-label="Tìm kiếm">
+    </form>
+    <div class="filters d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+        {% for i, values in filters.items() %}
+            <select class="form-select"
+                    form="search"
+                    name="f{{ i }}"
+                    aria-label="{{ headers[section][i] }}">
+                <option value="">Tất cả {{ headers[section][i]|lower }}</option>
+                {% for value in values %}
+                    <option {% if params['f' ~ i] == value %}selected{% endif %}>{{ value }}</option>
+                {% endfor %}
+            </select>
+        {% endfor %}
+        {% if section == "moves" %}
+            <button class="btn btn-primary save"
+                    data-bs-toggle="modal"
+                    data-bs-target="#create"><i class="bi bi-plus-lg" aria-hidden="true"></i>Thêm {{ label|lower }}</button>
+        {% endif %}
+    </div>
 </div>
 <div class="table-responsive scroll directory">
     <table class="table table-hover align-middle mb-0 text-nowrap">
@@ -30,10 +37,10 @@
                 <tr>
                     {% for value in row %}<td data-label="{{ headers[section][loop.index0] }}">{% if headers[section][loop.index0] == "Trạng thái" %}<span class="badge rounded-pill status {{ 'inactive' if value in ('Hết hạn','Ngừng sử dụng') }}">{{ value }}</span>{% else %}{{ value }}{% endif %}</td>{% endfor %}
                         <td class="actions">
-                            <button class="btn btn-link"
+                            <button class="btn btn-outline-primary btn-sm"
                                     data-bs-toggle="modal"
                                     data-bs-target="#update{{ loop.index }}">{{ 'Sửa giá' if section == 'plans' else 'Sửa' }}</button>
-                            {% if section != "plans" %}<button class="btn btn-link text-danger"
+                            {% if section != "plans" %}<button class="btn btn-outline-danger btn-sm"
                                                                data-bs-toggle="modal"
                                                                data-bs-target="#delete{{ loop.index }}">Xóa</button>{% endif %}
                         </td>

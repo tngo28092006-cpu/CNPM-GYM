@@ -14,17 +14,6 @@
 </nav>
 {% endblock %}
 
-{% block toolbar %}
-    {% if section in headers %}
-        <form class="search input-group mb-3" id="search" method="get">
-            <input type="hidden" name="section" value="{{ section }}">
-            <button class="btn border" aria-label="Tìm kiếm"><i class="bi bi-search"></i></button>
-            <input class="form-control" type="search" name="q" value="{{ query }}"
-                   placeholder="Tìm {{ label|lower }}…" aria-label="Tìm kiếm">
-        </form>
-    {% endif %}
-{% endblock %}
-
 {% block content %}
     {% if section == "rules" %}
         {% include "admin/rules.html" %}

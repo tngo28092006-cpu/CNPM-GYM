@@ -1,19 +1,22 @@
 {% extends "layout/base.html" %}
 {% block body %}
-    <main class="login container-fluid d-flex align-items-center justify-content-center flex-grow-1">
-        <form class="signin {% if registration %}registration {% endif %}card rounded-4 shadow-sm w-100" method="post">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <div class="logo text-center fw-bold fst-italic">NPT<span>GYM</span></div>
-            {% block heading %}{% endblock %}
-            {% block fields %}{% endblock %}
-        </form>
-    </main>
-    <footer class="d-flex flex-column flex-md-row-reverse align-items-center justify-content-between gap-2 border-top py-3 px-4 text-body-secondary">
-        <div class="d-flex gap-3 fw-bold">
-            <span>Điều khoản</span>
-            <span>Bảo mật</span>
-            <span>Liên hệ hỗ trợ</span>
-        </div>
-        <span>© 2026 NPTGym</span>
-    </footer>
+<main class="login container-fluid d-flex align-items-center justify-content-center flex-grow-1">
+  <div class="auth-shell {{ 'auth-registration' if registration|default(false) else '' }}">
+    <section class="auth-brand">
+      <b class="auth-wordmark">NPT<span>GYM</span></b>
+      <div>
+        <h2>Quản lý phòng tập</h2>
+        <p class="mb-0">Đăng ký gói tập, lịch tập và vận hành phòng gym trong một hệ thống.</p>
+      </div>
+    </section>
+    <form class="signin {{ 'registration' if registration|default(false) else '' }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% block heading %}{% endblock %}
+      {% block fields %}{% endblock %}
+    </form>
+  </div>
+</main>
+<footer class="d-flex flex-column flex-md-row-reverse align-items-center justify-content-between gap-2 border-top py-3 px-4 text-body-secondary">
+  <div class="d-flex gap-3"><span>Điều khoản</span><span>Bảo mật</span><span>Liên hệ hỗ trợ</span></div><span>© 2026 NPTGym</span>
+</footer>
 {% endblock %}

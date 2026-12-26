@@ -11,7 +11,7 @@
     </form>
     <div class="table-responsive directory scroll">
         <table class="table align-middle mb-0">
-            <thead><tr><th>Hóa đơn</th><th>Ngày thu</th><th>Hội viên</th><th>Gói tập</th><th>Số tiền</th><th>Thao tác</th></tr></thead>
+            <thead><tr><th>Hóa đơn</th><th>Ngày thu</th><th>Hội viên</th><th>Gói tập</th><th>Số tiền</th><th class="text-end">Thao tác</th></tr></thead>
             <tbody>
             {% for payment, invoice, member in history.items %}
                 <tr>
@@ -25,7 +25,7 @@
                     </td>
                     <td data-label="Gói tập">{{ invoice.plan_name if invoice else '—' }}</td>
                     <td data-label="Số tiền" class="fw-bold text-nowrap">{{ payment.amount|money }}</td>
-                    <td class="actions"><a class="btn btn-outline-primary" href="{{ url_for('receipt', payment_id=payment.id, q=query, page=history.page) }}">Xem hóa đơn</a></td>
+                    <td class="actions text-end"><a class="btn btn-outline-primary" href="{{ url_for('receipt', payment_id=payment.id, q=query, page=history.page) }}">Xem hóa đơn</a></td>
                 </tr>
             {% else %}
                 <tr><td colspan="6" class="text-center py-4">Không có giao dịch phù hợp.</td></tr>

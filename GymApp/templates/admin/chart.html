@@ -3,62 +3,79 @@
 <form class="d-flex align-items-end flex-wrap gap-2 mb-4" method="get">
     <input type="hidden" name="section" value="stats">
     <div>
-        <label for="month" class="form-label">Tháng</label>
+        <label for="month" class="form-label">Tháng thống kê</label>
         <select id="month" class="form-select" name="month">
             {% for n in range(1, 13) %}
                 <option value="{{ n }}" {% if n == month %}selected{% endif %}>Tháng {{ n }}</option>
             {% endfor %}
         </select>
     </div>
-    <button class="btn btn-primary px-3">Xem</button>
+    <button class="btn btn-primary">Xem</button>
 </form>
-<div class="row g-3 mb-3">
-    {% for title, value in [
-        ("Hội viên còn hạn hôm nay", report.active),
-        ("Hội viên đăng ký " ~ period, report.registrations[month - 1]),
-        ("Doanh thu " ~ period, report.revenue[month - 1]|money)
+<div class="row g-3 mb-4">
+    {% for title, value, icon in [
+        ("Hội viên còn hạn hôm nay", report.active, "people"),
+        ("Hội viên đăng ký " ~ period, report.registrations[month - 1], "person-plus"),
+        ("Doanh thu " ~ period, report.revenue[month - 1]|money, "wallet2")
     ] %}
         <div class="col-md-4">
-            <div class="card p-3 h-100">
-                <span class="text-body-secondary">{{ title }}</span>
-                <strong class="fs-3 text-primary">{{ value }}</strong>
+            <div class="card metric-card h-100">
+                <div class="d-flex align-items-center justify-content-between gap-2">
+                    <span class="text-secondary">{{ title }}</span>
+                    <i class="bi bi-{{ icon }} metric-icon" aria-hidden="true"></i>
+                </div>
+                <strong class="metric-value">{{ value }}</strong>
             </div>
         </div>
     {% endfor %}
 </div>
 <div class="row g-3" id="charts">
-    {% for id, title in [("members", "Hội viên đăng ký"), ("revenue", "Doanh thu (VNĐ)")] %}
+    {% for id, title in [("members", "Hội viên đăng ký theo tháng"), ("revenue", "Doanh thu theo tháng (triệu đồng)")] %}
         <div class="col-xl-6">
-            <div class="card p-3">
-                <h2 class="fs-6 fw-bold">{{ title }} theo tháng</h2>
-                <div style="height: 260px">
-                    <canvas id="{{ id }}" role="img" aria-label="{{ title }} theo tháng năm {{ year }}"></canvas>
+            <section class="card chart-card p-4">
+                <h2 class="panel-title mb-2">{{ title }}</h2>
+                <div class="chart-plot">
+                    <canvas id="{{ id }}" role="img" aria-label="{{ title }} năm {{ year }}"></canvas>
                 </div>
-            </div>
+            </section>
         </div>
     {% endfor %}
 </div>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js"></script>
 <script>
-    function drawChart(id, label, data, color) {
-        const colors = data.map((_, i) => i === {{ month - 1 }} ? color : color + "80");
+    function drawChart(id, label, data, color, muted, currency = false) {
+        const colors = data.map((_, i) => i === {{ month - 1 }} ? color : muted);
         new Chart(document.getElementById(id), {
             type: "bar",
             data: {
                 labels: {{ report.labels|tojson }},
-                datasets: [{ label, data, backgroundColor: colors, borderRadius: 5 }]
+                datasets: [{ label, data, backgroundColor: colors, borderRadius: 5, maxBarThickness: 34 }]
             },
             options: {
                 locale: "vi-VN",
                 maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => label + ": " + context.parsed.y.toLocaleString("vi-VN") + (currency ? " ₫" : "")
+                        }
+                    }
+                },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: "#e4ebf3" },
+                        ticks: currency ? { callback: (value) => (value / 1000000).toLocaleString("vi-VN") } : { precision: 0 }
+                    }
+                }
             }
         });
     }
     if (window.Chart) {
-        drawChart("members", "Hội viên", {{ report.registrations|tojson }}, "#2563eb");
-        drawChart("revenue", "Doanh thu (VNĐ)", {{ report.revenue|tojson }}, "#0d9488");
+        drawChart("members", "Hội viên", {{ report.registrations|tojson }}, "#175cd3", "#90b8f3");
+        drawChart("revenue", "Doanh thu", {{ report.revenue|tojson }}, "#138b84", "#94d3cb", true);
     } else {
         document.getElementById("charts").textContent = "Không tải được biểu đồ. Vui lòng tải lại trang.";
     }

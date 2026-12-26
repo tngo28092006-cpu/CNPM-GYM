@@ -39,7 +39,7 @@
                         </div>
                     </form>
                     {% else %}
-                        <div class="border rounded-3 p-3 mb-3">
+                        <div class="verified-member border rounded-3 p-3 mb-3">
                             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                                 <small>Hội viên đã tìm thấy</small>
                                 <a href="{{ url_for('reception', tab='renew') }}" class="btn btn-outline-secondary btn-sm">Tra cứu lại</a>
@@ -67,7 +67,7 @@
             <h2 class="panel-title"><i class="bi bi-receipt"></i>Chờ thanh toán</h2>
             <p class="text-body-secondary">Chỉ xác nhận sau khi đã nhận đủ tiền. Hóa đơn sẽ được gửi cho Thu ngân.</p>
             {% for item in pending %}
-                <div class="border-top py-3">
+                <div class="pending-row">
                     <div class="d-flex justify-content-between flex-wrap gap-2">
                         <strong>{{ item.member_name }}</strong>
                         <strong class="text-primary">{{ item.amount|money }}</strong>
