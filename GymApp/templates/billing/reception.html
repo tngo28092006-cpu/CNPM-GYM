@@ -3,7 +3,7 @@
 {% set label = 'Đăng ký và thanh toán' %}
 {% set subtitle = 'Tạo hồ sơ hội viên, lập phiếu và xác nhận tiền đã thu.' %}
 {% block content %}
-{% set existing = request.form.get('action') == 'renew' %}
+{% set existing = request.form.get('action') in ('lookup', 'renew') or request.args.get('tab') == 'renew' %}
 <div class="row g-4">
     <div class="col-lg-5">
         <div class="card p-3 p-md-4">
@@ -15,25 +15,50 @@
                         data-bs-target="#renew" role="tab" id="renew-tab" aria-controls="renew" aria-selected="{{ 'true' if existing else 'false' }}">Tạo phiếu thanh toán</button>
             </div>
             <div class="tab-content">
-                {% for action in ['register', 'renew'] %}
-                <form id="{{ action }}" method="post" role="tabpanel" aria-labelledby="{{ 'new-tab' if action == 'register' else 'renew-tab' }}"
-                      class="tab-pane {{ 'active' if (action == 'renew') == existing }}">
+                <form id="register" method="post" role="tabpanel" aria-labelledby="new-tab"
+                      class="tab-pane {{ 'active' if not existing }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <input type="hidden" name="action" value="{{ action }}">
-                    {% if action == 'register' %}
-                        <div class="mb-3">{{ member_fields(today, counter=true) }}</div>
-                    {% else %}
-                        <label class="w-100 mb-3">Mã hội viên hoặc số điện thoại
-                            <input class="form-control" name="member" required value="{{ request.form.get('member','') }}">
-                        </label>
-                        <p class="text-body-secondary">Khi còn hạn, chỉ được chọn gói cao hơn gói đã mua gần nhất. Nâng cấp trong 3 ngày chỉ thu phần chênh lệch nếu chưa gia hạn.</p>
-                    {% endif %}
+                    <input type="hidden" name="action" value="register">
+                    <div class="mb-3">{{ member_fields(today, counter=true) }}</div>
                     <label class="w-100 mb-4">Gói tập
-                        {{ plan_select(plans, input_id=action ~ '-plan') }}
+                        {{ plan_select(plans, input_id='register-plan') }}
                     </label>
-                    <button class="btn btn-primary w-100">{{ 'Tạo tài khoản và lập phiếu' if action == 'register' else 'Lập phiếu thanh toán' }}</button>
+                    <button class="btn btn-primary w-100">Tạo tài khoản và lập phiếu</button>
                 </form>
-                {% endfor %}
+                <div id="renew" role="tabpanel" aria-labelledby="renew-tab"
+                     class="tab-pane {{ 'active' if existing }}">
+                    {% if not found_member %}
+                    <form method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action" value="lookup">
+                        <label class="form-label" for="member-lookup">Mã hội viên, số điện thoại hoặc email</label>
+                        <div class="input-group">
+                            <input class="form-control" id="member-lookup" name="member" required
+                                   placeholder="Nhập thông tin hội viên" value="{{ request.form.get('member','') }}">
+                            <button class="btn btn-primary">Tra cứu</button>
+                        </div>
+                    </form>
+                    {% else %}
+                        <div class="border rounded-3 p-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <small>Hội viên đã tìm thấy</small>
+                                <a href="{{ url_for('reception', tab='renew') }}" class="btn btn-outline-secondary btn-sm">Tra cứu lại</a>
+                            </div>
+                            <strong class="d-block fs-5 text-break">{{ found_member.name }}</strong>
+                            <span class="text-secondary">{{ found_member.code }} · {{ found_member.phone }}</span>
+                        </div>
+                        <form method="post">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="action" value="renew">
+                            <input type="hidden" name="member" value="{{ found_member.code }}">
+                            <label class="w-100 mb-3">Gói tập
+                                {{ plan_select(plans, input_id='renew-plan') }}
+                            </label>
+                            <p class="text-body-secondary">Khi còn hạn, chỉ chọn gói bằng hoặc cao hơn gói đã mua gần nhất. Nâng cấp gói cao hơn trong 3 ngày chỉ thu phần chênh lệch nếu chưa gia hạn.</p>
+                            <button class="btn btn-primary w-100">Lập phiếu thanh toán</button>
+                        </form>
+                    {% endif %}
+                </div>
             </div>
         </div>
     </div>

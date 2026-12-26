@@ -43,6 +43,19 @@ def register_member(form):
     return member
 
 
+# Tra cứu hội viên theo mã, số điện thoại hoặc email
+def find_member(key):
+    key = key.strip()
+    if not key:
+        raise ValueError("Nhập mã hội viên, số điện thoại hoặc email.")
+    member = (Member.query.outerjoin(Member.user)
+              .filter((Member.code == key.upper()) | (Member.phone == key)
+                      | (User.email == key.lower())).first())
+    if not member:
+        raise ValueError("Không tìm thấy hội viên.")
+    return member
+
+
 # Ngày bắt đầu của gói ghi trên hóa đơn đã thanh toán
 def plan_start(invoice):
     return invoice.valid_until - timedelta(days=invoice.months * 30)
@@ -117,14 +130,12 @@ def membership_info(member):
     return dict(**period, active=active, queued=queued, coverage_end=coverage_end)
 
 
-# Khi còn hạn, chỉ gia hạn gói cao hơn gói đã mua gần nhất
+# Khi còn hạn, chỉ gia hạn gói bằng hoặc cao hơn gói đã mua gần nhất
 def validate_renewal(member, months, bills):
     if dao.today_vn() >= coverage_end(member, bills):
         return
     if months < member.months:
         raise ValueError("Không thể gia hạn gói thấp hơn khi chưa hết hạn.")
-    if months == member.months:
-        raise ValueError("Không thể gia hạn cùng gói khi chưa hết hạn. Vui lòng chọn gói cao hơn.")
 
 
 # Hiển thị tất cả gói, kiểm tra quy định khi hội viên đăng ký

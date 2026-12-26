@@ -154,22 +154,24 @@ def reception():
     if current_user.role != UserRole.RECEPTIONIST:
         abort(403)
 
+    found_member = None
     if request.method == "POST":
         action = request.form.get("action")
         try:
             if action == "register":
                 member = billing.register_member(request.form)
-            elif action == "renew":
-                key = request.form.get("member", "").strip()
-                member = Member.query.filter((Member.code == key) | (Member.phone == key)).first()
+            elif action in ("lookup", "renew"):
+                found_member = billing.find_member(request.form.get("member", ""))
+                member = found_member
             else:
                 abort(400)
-            invoice = billing.create_invoice(member, request.form.get("plan", ""))
-            db.session.commit()
-            flash(f"Đã lập phiếu cho {invoice.member_name} ({invoice.member_code}).", "success")
-            if action == "register":
-                registration_notice(member, True)
-            return redirect(url_for("reception"))
+            if action != "lookup":
+                invoice = billing.create_invoice(member, request.form.get("plan", ""))
+                db.session.commit()
+                flash(f"Đã lập phiếu cho {invoice.member_name} ({invoice.member_code}).", "success")
+                if action == "register":
+                    registration_notice(member, True)
+                return redirect(url_for("reception"))
         except ValueError as error:
             db.session.rollback()
             flash(str(error), "danger")
@@ -178,7 +180,7 @@ def reception():
             flash("Trùng thông tin hội viên hoặc đã có phiếu đang chờ.", "danger")
 
     return render_template("billing/reception.html", role="Lễ tân", today=dao.today_vn(),
-                           plans=dao.list_plans(),
+                           plans=dao.list_plans(), found_member=found_member,
                            pending=Invoice.query.options(db.joinedload(Invoice.member))
                            .filter(Invoice.payment_id.is_(None), Invoice.pending_code == Invoice.member_code)
                            .order_by(Invoice.id.desc()).all())
