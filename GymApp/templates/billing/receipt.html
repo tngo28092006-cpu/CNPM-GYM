@@ -23,6 +23,6 @@
         Tổng đã thu <strong class="fs-4">{{ payment.amount|money }}</strong>
     </div>
     <a href="{{ url_for('cashier', q=request.args.get('q', ''), page=request.args.get('page', 1)) }}"
-       class="btn btn-outline-secondary align-self-end">Quay lại</a>
+       class="btn btn-primary align-self-end">Quay lại</a>
 </article>
 {% endblock %}
