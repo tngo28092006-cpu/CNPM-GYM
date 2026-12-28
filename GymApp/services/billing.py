@@ -130,15 +130,7 @@ def membership_info(member):
     return dict(**period, active=active, queued=queued, coverage_end=coverage_end)
 
 
-# Khi còn hạn, chỉ gia hạn gói bằng hoặc cao hơn gói đã mua gần nhất
-def validate_renewal(member, months, bills):
-    if dao.today_vn() >= coverage_end(member, bills):
-        return
-    if months < member.months:
-        raise ValueError("Không thể gia hạn gói thấp hơn khi chưa hết hạn.")
-
-
-# Hiển thị tất cả gói, kiểm tra quy định khi hội viên đăng ký
+# Hiển thị tất cả gói; tính giá chênh lệch khi đủ điều kiện nâng cấp
 def plan_options(member):
     bills = paid_bills(member)
     plans = dao.list_plans()
@@ -168,7 +160,6 @@ def create_invoice(member, plan_code):
         raise ValueError("Hội viên đã có phiếu chờ thanh toán.")
 
     bills = paid_bills(member, lock=True)
-    validate_renewal(member, plan.months, bills)
 
     previous, credit = upgrade_offer(member, bills)
     upgrading = previous is not None and plan.months > previous.months
@@ -212,7 +203,6 @@ def confirm_payment(invoice_id, receptionist):
         raise ValueError("Thông tin số tiền hoặc thời hạn phiếu không hợp lệ.")
     today = dao.today_vn()
     bills = paid_bills(member, lock=True)
-    validate_renewal(member, invoice.months, bills)
     if invoice.upgrade_from_id:
         previous = bills[0][0] if bills else None
         if not previous or previous.id != invoice.upgrade_from_id:
@@ -222,6 +212,7 @@ def confirm_payment(invoice_id, receptionist):
         if today >= previous.valid_until or today >= end:
             raise ValueError("Gói cần nâng cấp đã hết hạn. Hãy hủy phiếu và đăng ký lại.")
     else:
+        # Gói gia hạn (kể cả gói thấp hơn) nối tiếp thời hạn đã mua.
         end = dao.expiry(today, invoice.months, coverage_end(member, bills))
     payment = Payment(member_code=member.code, amount=invoice.amount, paid_on=today)
     db.session.add(payment)
