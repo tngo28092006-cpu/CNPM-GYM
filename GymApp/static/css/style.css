@@ -492,6 +492,40 @@ header.navbar {
   padding: 24px;
 }
 
+/* Hiệu ứng nhẹ — giữ trạng thái đóng/mở của Bootstrap */
+@media (prefers-reduced-motion: no-preference) {
+  .btn {
+    transition: scale 150ms ease-out, color 150ms ease-in-out,
+                background-color 150ms ease-in-out, border-color 150ms ease-in-out,
+                box-shadow 150ms ease-in-out;
+  }
+  .btn:not(:disabled, .disabled, [aria-disabled="true"], .input-group .btn):active {
+    scale: 0.98;
+  }
+  #notification.modal.fade .modal-dialog {
+    transform: scale(0.96);
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #notification.modal.show .modal-dialog {
+    transform: none;
+    transition-duration: 250ms;
+  }
+  #profile.show .modal-dialog,
+  #notification.show .notification-icon.bg-success-subtle {
+    animation: gym-pop-in 200ms ease-out both;
+  }
+  @keyframes gym-pop-in {
+    from {
+      transform: scale(0.96);
+      opacity: 0.8;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+}
+
 /* Máy tính bảng và điện thoại */
 @media (max-width: 991px) {
   header.navbar {
