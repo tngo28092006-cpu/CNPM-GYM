@@ -24,7 +24,7 @@
         {% endif %}
     </div>
 </div>
-<div class="table-responsive scroll directory">
+<div class="table-responsive scroll">
     <table class="table table-hover align-middle mb-0 text-nowrap">
         <thead>
             <tr>
@@ -35,7 +35,7 @@
         <tbody>
             {% for row in rows %}
                 <tr>
-                    {% for value in row %}<td data-label="{{ headers[section][loop.index0] }}">{% if headers[section][loop.index0] == "Trạng thái" %}<span class="badge rounded-pill status {{ 'inactive' if value in ('Hết hạn','Ngừng sử dụng') }}">{{ value }}</span>{% else %}{{ value }}{% endif %}</td>{% endfor %}
+                    {% for value in row %}<td>{% if headers[section][loop.index0] == "Trạng thái" %}<span class="badge rounded-pill status {{ 'inactive' if value in ('Hết hạn','Ngừng sử dụng') }}">{{ value }}</span>{% else %}{{ value }}{% endif %}</td>{% endfor %}
                         <td class="actions">
                             <button class="btn btn-outline-primary btn-sm"
                                     data-bs-toggle="modal"

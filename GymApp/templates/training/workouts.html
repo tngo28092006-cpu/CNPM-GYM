@@ -1,4 +1,4 @@
-<section class="card tables p-3 p-md-4">
+<section class="card p-3 p-md-4">
     <h2 class="panel-title"><i class="bi bi-calendar-week"></i>Lịch tập của tôi</h2>
     {% if workouts %}
     <div class="table-responsive">
@@ -10,18 +10,18 @@
             <tbody>
                 {% for w, name in workouts %}
                 <tr>
-                    <td data-label="Ngày tập">{{ w.day.strftime('%d/%m/%Y') }}</td>
-                    <td data-label="{{ person }}">
+                    <td>{{ w.day.strftime('%d/%m/%Y') }}</td>
+                    <td>
                         {{ name ~ ' · ' ~ w.member_code if role == 'Huấn luyện viên' else w.trainer }}
                     </td>
-                    <td data-label="Hiệp × Lần">
+                    <td>
                         <div>
                             {% for item in w.items %}
                                 <div>{{ item.exercise.name }} <strong>{{ item.sets }} × {{ item.reps }}</strong></div>
                             {% else %}—{% endfor %}
                         </div>
                     </td>
-                    <td data-label="Trạng thái"><span class="badge rounded-pill {{ 'text-bg-secondary' if w.status == 'Đã hủy' else 'status' }}">{{ w.status }}</span></td>
+                    <td><span class="badge rounded-pill status{% if w.status == 'Đã hủy' %} text-bg-secondary{% endif %}">{{ w.status }}</span></td>
                     {% if role == 'Huấn luyện viên' %}
                     <td class="actions">
                         {% if w.day >= today_vn() and w.status == 'Đã lên lịch' %}
