@@ -13,54 +13,54 @@
 {% endblock %}
 
 {% block content %}
-<div class="row g-3 align-items-start">
+<div class="row g-3">
     <div class="col-xl-5 align-self-start">{{ gym_pass(role, display_name, member) }}</div>
     <div class="col-xl-7">
-        <section class="card p-4 h-100">
-            <h2 class="panel-title"><i class="bi bi-calendar-check"></i>Gói tập của tôi</h2>
-            {% if membership.months or active %}
-                <div class="d-flex gap-2 align-items-center flex-wrap">
-                    <strong class="fs-5">{{ membership.months ~ ' tháng' if membership.months else 'Gói đang sử dụng' }}</strong>
+        <section class="card p-4 h-100 justify-content-between">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <h2 class="panel-title mb-0"><i class="bi bi-calendar-check"></i>Gói tập của tôi</h2>
+                {% if membership.months or active %}
                     <span class="badge rounded-pill {{ 'status' if active else 'text-bg-secondary' }}">
                         {{ 'Gói còn hạn' if active else 'Gói đã hết hạn' }}
                     </span>
-                </div>
-                <div class="row g-3 mt-2">
-                    <div class="col-sm-6">
-                        <span class="text-secondary">Ngày hết hạn</span>
-                        <strong class="d-block fs-4">{{ end.strftime('%d/%m/%Y') }}</strong>
+                {% endif %}
+            </div>
+            {% if membership.months or active %}
+                <div class="row g-2">
+                    <div class="col-6 col-sm-4">
+                        <small class="d-block text-secondary">Gói hiện tại</small>
+                        <strong class="d-block fs-5">{{ membership.months ~ ' tháng' if membership.months else 'Gói đang sử dụng' }}</strong>
                     </div>
-                    <div class="col-sm-6">
-                        <span class="text-secondary">Thời gian còn lại</span>
-                        <strong class="d-block fs-4 text-primary">{{ (end - today_vn()).days if active else 0 }} ngày</strong>
+                    <div class="col-6 col-sm-4">
+                        <small class="d-block text-secondary">Ngày hết hạn</small>
+                        <strong class="d-block fs-5">{{ end.strftime('%d/%m/%Y') }}</strong>
+                    </div>
+                    <div class="col-6 col-sm-4">
+                        <small class="d-block text-secondary">Thời gian còn lại</small>
+                        <strong class="d-block fs-5 text-primary">{{ (end - today_vn()).days if active else 0 }} ngày</strong>
                     </div>
                 </div>
                 {% if membership.queued %}
-                    <div class="border-top mt-3 pt-3">
-                        <h3 class="fs-6 fw-semibold mb-2">Gói đã gia hạn</h3>
-                        <div class="d-grid gap-2">
-                            {% for period in membership.queued %}
-                                <div class="bg-body-tertiary border rounded-3 p-3">
-                                    <div class="row g-2 align-items-center">
-                                        <div class="col-12 col-sm-4 d-flex align-items-center gap-2">
-                                            <i class="bi bi-calendar-plus text-primary" aria-hidden="true"></i>
-                                            <strong>{{ period.months }} tháng</strong>
-                                        </div>
-                                        <div class="col-6 col-sm-4">
-                                            <small class="d-block text-secondary">Bắt đầu</small>
-                                            <strong class="fw-semibold">{{ period.start.strftime('%d/%m/%Y') }}</strong>
-                                        </div>
-                                        <div class="col-6 col-sm-4">
-                                            <small class="d-block text-secondary">Hết hạn</small>
-                                            <strong class="fw-semibold">{{ period.end.strftime('%d/%m/%Y') }}</strong>
-                                        </div>
-                                    </div>
-                                </div>
-                            {% endfor %}
+                    <div class="border-top mt-2 pt-2">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
+                            <h3 class="fs-6 fw-semibold mb-0">Gói đã gia hạn</h3>
+                            {% if membership.queued|length > 1 %}
+                                <a href="#renewed-plans" data-bs-toggle="modal" class="small fw-semibold">Xem chi tiết</a>
+                            {% endif %}
                         </div>
-                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
-                            <span class="text-secondary">Tổng thời hạn đến</span>
-                            <strong class="text-primary">{{ membership.coverage_end.strftime('%d/%m/%Y') }}</strong>
+                        <div class="bg-body-tertiary rounded-3 px-2 py-1 mt-2">
+                            {% if membership.queued|length == 1 %}
+                                {% set period = membership.queued[0] %}
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-1">
+                                    <strong><i class="bi bi-calendar-plus fs-6 text-primary me-1" aria-hidden="true"></i>{{ period.months }} tháng</strong>
+                                    <span class="small">{{ period.start.strftime('%d/%m/%Y') }} <span class="text-secondary">–</span> <strong>{{ period.end.strftime('%d/%m/%Y') }}</strong></span>
+                                </div>
+                            {% else %}
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-1">
+                                    <strong><i class="bi bi-calendar-plus fs-6 text-primary me-1" aria-hidden="true"></i>{{ membership.queued|length }} gói</strong>
+                                    <span class="small">Tổng thời hạn đến <strong>{{ membership.coverage_end.strftime('%d/%m/%Y') }}</strong></span>
+                                </div>
+                            {% endif %}
                         </div>
                     </div>
                 {% endif %}
@@ -132,6 +132,42 @@
     </div>
 </div>
 <div class="mt-4">{% include "training/workouts.html" %}</div>
+
+{% if membership.queued|length > 1 %}
+<div id="renewed-plans" class="modal fade" tabindex="-1" aria-labelledby="renewed-plans-title">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="fs-5 mb-0" id="renewed-plans-title">Gói đã gia hạn</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-grid gap-2">
+                    {% for period in membership.queued %}
+                        <div class="bg-body-tertiary rounded-3 p-3">
+                            <strong>{{ period.months }} tháng</strong>
+                            <div class="row g-2 mt-1">
+                                <div class="col-6">
+                                    <small class="d-block text-secondary">Bắt đầu</small>
+                                    <strong>{{ period.start.strftime('%d/%m/%Y') }}</strong>
+                                </div>
+                                <div class="col-6">
+                                    <small class="d-block text-secondary">Hết hạn</small>
+                                    <strong>{{ period.end.strftime('%d/%m/%Y') }}</strong>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+                <div class="d-flex flex-wrap justify-content-between gap-2 mt-3">
+                    <span class="text-secondary">Tổng thời hạn đến</span>
+                    <strong class="text-primary">{{ membership.coverage_end.strftime('%d/%m/%Y') }}</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 {# Đổi mật khẩu hội viên #}
 <div id="change-password" class="modal" tabindex="-1" aria-labelledby="password-title">
