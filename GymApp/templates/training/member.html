@@ -52,13 +52,23 @@
                             {% if membership.queued|length == 1 %}
                                 {% set period = membership.queued[0] %}
                                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-1">
-                                    <strong><i class="bi bi-calendar-plus fs-6 text-primary me-1" aria-hidden="true"></i>{{ period.months }} tháng</strong>
-                                    <span class="small">{{ period.start.strftime('%d/%m/%Y') }} <span class="text-secondary">–</span> <strong>{{ period.end.strftime('%d/%m/%Y') }}</strong></span>
+                                    <strong class="d-inline-flex align-items-center gap-1 fw-semibold">
+                                        <i class="bi bi-calendar-plus fs-6 text-primary" aria-hidden="true"></i>
+                                        <span>{{ period.months }} tháng</span>
+                                    </strong>
+                                    <span class="d-inline-flex align-items-center gap-1 fw-semibold text-nowrap">
+                                        <span>{{ period.start.strftime('%d/%m/%Y') }}</span>
+                                        <span class="text-secondary">–</span>
+                                        <span>{{ period.end.strftime('%d/%m/%Y') }}</span>
+                                    </span>
                                 </div>
                             {% else %}
                                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-1">
-                                    <strong><i class="bi bi-calendar-plus fs-6 text-primary me-1" aria-hidden="true"></i>{{ membership.queued|length }} gói</strong>
-                                    <span class="small">Tổng thời hạn đến <strong>{{ membership.coverage_end.strftime('%d/%m/%Y') }}</strong></span>
+                                    <strong class="d-inline-flex align-items-center gap-1 fw-semibold">
+                                        <i class="bi bi-calendar-plus fs-6 text-primary" aria-hidden="true"></i>
+                                        <span>{{ membership.queued|length }} gói</span>
+                                    </strong>
+                                    <span>Tổng thời hạn đến <strong class="fw-semibold">{{ membership.coverage_end.strftime('%d/%m/%Y') }}</strong></span>
                                 </div>
                             {% endif %}
                         </div>
