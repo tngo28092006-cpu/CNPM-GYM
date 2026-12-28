@@ -526,6 +526,22 @@ header.navbar {
   }
 }
 
+/* Căn menu quản trị đúng giữa thanh đầu trang */
+@media (min-width: 992px) {
+  header.navbar:has(.admin-nav) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  header.navbar:has(.admin-nav) .profile {
+    justify-self: end;
+    min-width: 0;
+    max-width: 100%;
+  }
+  header.navbar:has(.admin-nav) .profile-info {
+    min-width: 0;
+  }
+}
+
 /* Máy tính bảng và điện thoại */
 @media (max-width: 991px) {
   header.navbar {
@@ -534,7 +550,6 @@ header.navbar {
   .admin-nav {
     width: 100%;
     order: 3;
-    justify-content: flex-start !important;
   }
   .admin-nav .nav-link {
     font-size: 13px;
