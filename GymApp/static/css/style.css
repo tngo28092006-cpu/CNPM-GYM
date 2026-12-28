@@ -464,6 +464,34 @@ header.navbar {
   display: none;
 }
 
+/* Hộp thông báo dùng chung */
+#notification {
+  --bs-modal-width: 380px;
+}
+#notification .modal-content {
+  border-radius: 20px;
+  box-shadow: 0 16px 48px #0c234926;
+}
+#notification .modal-header {
+  padding: 24px 24px 8px;
+}
+.notification-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+}
+.notification-icon .bi {
+  font-size: 32px;
+}
+#notification .modal-body {
+  padding: 4px 24px 0;
+  overflow-wrap: anywhere;
+}
+#notification .modal-footer {
+  padding: 24px;
+}
+
 /* Máy tính bảng và điện thoại */
 @media (max-width: 991px) {
   header.navbar {
