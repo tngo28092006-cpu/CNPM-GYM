@@ -165,7 +165,7 @@ header.navbar {
   font-weight: 500;
 }
 .admin-nav {
-  gap: 6px !important;
+  gap: 6px;
 }
 .admin-nav .nav-link {
   min-height: 44px;
@@ -173,14 +173,10 @@ header.navbar {
   padding: 9px 14px;
   border-radius: 9px;
   color: #52647b;
-  background: transparent !important;
-}
-.admin-nav .nav-link.active {
-  background: var(--gym-blue) !important;
-  color: white;
+  background: transparent;
 }
 .admin-nav .nav-link:not(.active):hover {
-  background: #edf3fc !important;
+  background: #edf3fc;
 }
 .profile {
   flex-shrink: 0;
@@ -218,7 +214,7 @@ header.navbar {
   padding: 32px clamp(16px, 3vw, 48px) 42px;
 }
 .heading {
-  margin-bottom: 26px !important;
+  margin-bottom: 26px;
 }
 #today {
   display: flex;
@@ -262,11 +258,11 @@ header.navbar {
   background: var(--gym-blue);
   color: white;
   min-height: 210px;
-  gap: 22px !important;
+  gap: 22px;
   overflow-wrap: anywhere;
 }
 .gym-pass h2 {
-  font-size: 27px !important;
+  font-size: 27px;
 }
 .gym-pass strong span {
   color: #c8e4ff;
@@ -300,14 +296,11 @@ header.navbar {
 
 /* Bảng và bộ lọc */
 .search {
-  width: min(100%, 360px);
+  width: min(100%, 320px);
 }
 .search .form-control {
   border-left: 0;
   padding-left: 0.65rem;
-}
-.table-tools .search {
-  max-width: 320px;
 }
 .filters .form-select {
   width: auto;

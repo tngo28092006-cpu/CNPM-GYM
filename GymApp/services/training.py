@@ -17,10 +17,6 @@ def trainer_name(email):
     return TRAINER_NAMES.get(email) or email.split("@")[0]
 
 
-def display_name(trainer):
-    return trainer_name(trainer.email)
-
-
 # Chọn HLV cá nhân
 def trainers():
     rows = (db.session.query(User.id, User.email)
@@ -111,7 +107,7 @@ def create_workout(trainer, form):
     days = workout_days(form)
     items = workout_items(form)
     validate_schedule(trainer, member, days, items)
-    name = display_name(trainer)[:80]
+    name = trainer_name(trainer.email)[:80]
     for day in days:
         db.session.add(Workout(member_code=member.code, trainer=name, trainer_id=trainer.id,
                                day=day, status="Đã lên lịch", items=new_items(items)))

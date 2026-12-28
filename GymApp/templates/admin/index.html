@@ -1,14 +1,15 @@
 {% extends "layout/portal.html" %}
+{% from "layout/components.html" import password_button %}
 {% set role = 'Quản trị viên' %}
 {% set label = sections[section][0] %}
 {% set subtitle = sections[section][2] %}
 
 {% block navigation %}
-<nav class="admin-nav nav nav-pills flex-wrap justify-content-center gap-2 mx-auto" aria-label="Chức năng quản trị">
-    {% for key, (name, symbol, description) in sections.items() %}
+<nav class="admin-nav nav nav-pills flex-wrap justify-content-center mx-auto" aria-label="Chức năng quản trị">
+    {% for key, (name, symbol, _) in sections.items() %}
         <a {% if key == section %}aria-current="page"{% endif %}
            href="{{ url_for('admin', section=key) }}"
-           class="nav-link d-flex align-items-center gap-2 {{ 'active' if section == key else 'bg-white' }}">
+           class="nav-link d-flex align-items-center gap-2 {{ 'active' if section == key else '' }}">
             <i class="bi bi-{{ symbol }}" aria-hidden="true"></i>{{ name }}
         </a>
     {% endfor %}
@@ -25,9 +26,7 @@
     {% endif %}
 {% endblock %}
 {% block profile_actions %}
-    <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#admin-password">
-        <i class="bi bi-key" aria-hidden="true"></i>Đổi mật khẩu
-    </button>
+    {{ password_button('admin-password') }}
 {% endblock %}
 
 {% block account %}

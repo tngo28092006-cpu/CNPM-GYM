@@ -268,8 +268,7 @@ def member_home():
     pending = Invoice.query.filter_by(pending_code=member.code).first()
     plans, prices = billing.plan_options(member) if not pending else ([], {})
     return render_template("training/member.html", role="Hội viên", member=member,
-                           membership=membership, end=membership["end"],
-                           active=membership["active"], pending=pending,
+                           membership=membership, pending=pending,
                            plans=plans, prices=prices,
                            trainers=training.trainers(),
                            workouts=training.schedule(current_user, member.code),
@@ -356,7 +355,7 @@ def trainer_home(workout_id=None):
                            editing_member=next((m for m in members if editing and m.code == editing.member_code), None),
                            assigned_codes={member.code for member in members},
                            workouts=training.schedule(current_user),
-                           limit=TrainingRule.weekly_limit(), account_name=training.display_name(current_user)), 400 if request.method == "POST" else 200
+                           limit=TrainingRule.weekly_limit(), account_name=training.trainer_name(current_user.email)), 400 if request.method == "POST" else 200
 
 
 @app.post("/trainer/workouts/<int:workout_id>/cancel")

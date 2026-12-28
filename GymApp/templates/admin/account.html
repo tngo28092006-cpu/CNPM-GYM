@@ -9,11 +9,7 @@
             </div>
             <div class="modal-body">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="username" autocomplete="username" value="{{ current_user.email }}">
-                <label>Mật khẩu hiện tại
-                    <input class="form-control" type="password" name="current" autocomplete="current-password" required>
-                </label>
-                {{ password_fields() }}
+                {{ password_fields(current_user.email) }}
                 <p class="alert alert-danger mt-2 mb-0" role="alert"></p>
             </div>
             <div class="modal-footer">

@@ -78,7 +78,7 @@ def coverage_end(member, bills):
 
 
 # Nâng cấp trong 3 ngày tính từ thanh toán gói đang tập
-def upgrade_offer(member, bills):
+def upgrade_offer(bills):
     today = dao.today_vn()
     if not bills:
         return None, 0
@@ -134,7 +134,7 @@ def membership_info(member):
 def plan_options(member):
     bills = paid_bills(member)
     plans = dao.list_plans()
-    previous, credit = upgrade_offer(member, bills)
+    previous, credit = upgrade_offer(bills)
     prices = {plan.code: max(0, plan.price - credit)
               for plan in plans if previous and plan.months > previous.months}
     return plans, prices
@@ -161,7 +161,7 @@ def create_invoice(member, plan_code):
 
     bills = paid_bills(member, lock=True)
 
-    previous, credit = upgrade_offer(member, bills)
+    previous, credit = upgrade_offer(bills)
     upgrading = previous is not None and plan.months > previous.months
     invoice = Invoice(member_code=member.code, member_name=member.name,
                       pending_code=member.code, created=dao.today_vn(),
