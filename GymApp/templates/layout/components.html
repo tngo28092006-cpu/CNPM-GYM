@@ -56,6 +56,38 @@
 </select>
 {% endmacro %}
 
+{# Xác nhận hủy phiếu chờ thanh toán #}
+{% macro cancel_invoice_dialog(invoice) %}
+{% set dialog_id = 'cancel-invoice-' ~ invoice.id %}
+<button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#{{ dialog_id }}">Hủy phiếu</button>
+<div class="modal fade" id="{{ dialog_id }}" tabindex="-1" aria-labelledby="{{ dialog_id }}-title">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" method="post" action="{{ url_for('cancel_invoice', invoice_id=invoice.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-header">
+                <h2 class="fs-5 mb-0" id="{{ dialog_id }}-title">Xác nhận hủy phiếu</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body">
+                <p>Bạn có chắc muốn hủy phiếu chờ thanh toán này?</p>
+                <div class="bg-body-tertiary rounded-3 p-3">
+                    <strong class="d-block text-break">{{ invoice.member_name }} · {{ invoice.member_code }}</strong>
+                    <div class="d-flex justify-content-between flex-wrap gap-2 mt-2">
+                        <span>{{ invoice.plan_name }} · {{ invoice.months }} tháng{% if invoice.upgrade_from_id %} · Nâng cấp{% endif %}</span>
+                        <strong>{{ invoice.amount|money }}</strong>
+                    </div>
+                </div>
+                <p class="text-secondary small mt-3 mb-0">Các gói đã thanh toán vẫn được giữ nguyên.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Quay lại</button>
+                <button type="submit" class="btn btn-danger">Xác nhận hủy</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endmacro %}
+
 {# Hồ sơ đăng ký hội viên trực tuyến và tại quầy #}
 {% macro member_fields(today, counter=false) %}
 {% set prefix = 'counter-' if counter else '' %}

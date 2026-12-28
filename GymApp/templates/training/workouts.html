@@ -8,7 +8,9 @@
                 <tr><th>Ngày tập</th><th>{{ person }}</th><th>Bài tập · Hiệp × Lần</th><th>Trạng thái</th>{% if role == "Huấn luyện viên" %}<th>Thao tác</th>{% endif %}</tr>
             </thead>
             <tbody>
+                {% set today = today_vn() %}
                 {% for w, name in workouts %}
+                {% set status = 'Đã qua' if w.status == 'Đã lên lịch' and w.day < today else w.status %}
                 <tr>
                     <td>{{ w.day.strftime('%d/%m/%Y') }}</td>
                     <td>
@@ -21,10 +23,10 @@
                             {% else %}—{% endfor %}
                         </div>
                     </td>
-                    <td><span class="badge rounded-pill status{% if w.status == 'Đã hủy' %} text-bg-secondary{% endif %}">{{ w.status }}</span></td>
+                    <td><span class="badge rounded-pill status {{ 'text-bg-secondary' if status == 'Đã hủy' else 'inactive' if status == 'Đã qua' else '' }}">{{ status }}</span></td>
                     {% if role == 'Huấn luyện viên' %}
                     <td class="actions">
-                        {% if w.day >= today_vn() and w.status == 'Đã lên lịch' %}
+                        {% if w.day >= today and w.status == 'Đã lên lịch' %}
                         <div class="d-flex flex-wrap gap-2 justify-content-end">
                             {% if w.member_code in assigned_codes %}
                             <a class="btn btn-outline-primary btn-sm" href="{{ url_for('trainer_home', workout_id=w.id) }}#workout-form">Sửa</a>

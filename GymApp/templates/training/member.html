@@ -1,5 +1,5 @@
 {% extends "layout/portal.html" %}
-{% from "layout/components.html" import gym_pass, password_fields, plan_select %}
+{% from "layout/components.html" import gym_pass, password_fields, plan_select, cancel_invoice_dialog %}
 {% set label = 'Thẻ hội viên' %}
 {% set subtitle = 'Gói tập, huấn luyện viên và lịch tập của bạn.' %}
 {% macro password_button() %}
@@ -98,10 +98,7 @@
                     <strong>{{ pending.amount|money }}</strong>
                 </div>
                 <small class="mt-2">Vui lòng thanh toán tại quầy lễ tân.</small>
-                <form class="mt-3" method="post" action="{{ url_for('cancel_invoice', invoice_id=pending.id) }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button class="btn btn-outline-danger">Hủy phiếu</button>
-                </form>
+                <div class="mt-3">{{ cancel_invoice_dialog(pending) }}</div>
             {% else %}
                 {% set has_plan = membership.coverage_end > today_vn() and member.months > 0 %}
                 <h2 class="panel-title">
