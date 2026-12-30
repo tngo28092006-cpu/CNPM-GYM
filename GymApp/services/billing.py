@@ -77,33 +77,6 @@ def coverage_end(member, bills):
                default=dao.expiry(member.registered, member.months))
 
 
-# Nâng cấp trong 3 ngày tính từ thanh toán gói đang tập
-def upgrade_offer(bills):
-    today = dao.today_vn()
-    if not bills:
-        return None, 0
-    latest, paid = bills[0]
-    if not plan_start(latest) <= today < latest.valid_until:
-        return None, 0
-
-    # Nếu đã nâng cấp một lần, cộng toàn bộ tiền đã trả cho gói này.
-    by_id = {bill.id: (bill, paid_on) for bill, paid_on in bills}
-    original = latest
-    credit = original.amount
-    seen = {original.id}
-    while original.upgrade_from_id:
-        key = original.upgrade_from_id
-        if key not in by_id or key in seen:
-            return None, 0
-        original, paid = by_id[key]
-        credit += original.amount
-        seen.add(key)
-
-    if not 0 <= (today - paid).days <= 3:
-        return None, 0
-    return latest, credit
-
-
 # Gói đang sử dụng và các gói đã thanh toán nhưng chưa bắt đầu
 def membership_info(member):
     today = dao.today_vn()
@@ -130,16 +103,6 @@ def membership_info(member):
     return dict(**period, active=active, queued=queued, coverage_end=coverage_end)
 
 
-# Hiển thị tất cả gói; tính giá chênh lệch khi đủ điều kiện nâng cấp
-def plan_options(member):
-    bills = paid_bills(member)
-    plans = dao.list_plans()
-    previous, credit = upgrade_offer(bills)
-    prices = {plan.code: max(0, plan.price - credit)
-              for plan in plans if previous and plan.months > previous.months}
-    return plans, prices
-
-
 # Khóa hồ sơ hội viên để hai thao tác thu tiền/đăng ký không chạy chồng nhau
 def lock_member(code):
     member = Member.query.filter_by(code=code).populate_existing().with_for_update().first()
@@ -159,15 +122,9 @@ def create_invoice(member, plan_code):
     if Invoice.query.filter_by(pending_code=member.code).with_for_update().first():
         raise ValueError("Hội viên đã có phiếu chờ thanh toán.")
 
-    bills = paid_bills(member, lock=True)
-
-    previous, credit = upgrade_offer(bills)
-    upgrading = previous is not None and plan.months > previous.months
     invoice = Invoice(member_code=member.code, member_name=member.name,
                       pending_code=member.code, created=dao.today_vn(),
-                      plan_name=plan.name, months=plan.months,
-                      amount=max(0, plan.price - credit) if upgrading else plan.price,
-                      upgrade_from_id=previous.id if upgrading else None)
+                      plan_name=plan.name, months=plan.months, amount=plan.price)
     db.session.add(invoice)
     return invoice
 
@@ -203,6 +160,7 @@ def confirm_payment(invoice_id, receptionist):
         raise ValueError("Thông tin số tiền hoặc thời hạn phiếu không hợp lệ.")
     today = dao.today_vn()
     bills = paid_bills(member, lock=True)
+    # Chỉ xử lý phiếu nâng cấp đã lập trước khi bỏ nghiệp vụ này.
     if invoice.upgrade_from_id:
         previous = bills[0][0] if bills else None
         if not previous or previous.id != invoice.upgrade_from_id:

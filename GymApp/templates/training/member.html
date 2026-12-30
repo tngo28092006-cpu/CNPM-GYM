@@ -93,10 +93,9 @@
                 </h2>
                 <form method="post" action="{{ url_for('register_plan') }}" class="d-flex flex-column flex-sm-row gap-2">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    {{ plan_select(plans, prices=prices) }}
+                    {{ plan_select(plans) }}
                     <button class="btn btn-primary flex-shrink-0">{{ 'Gia hạn' if has_plan else 'Đăng ký' }}</button>
                 </form>
-                <small class="mt-2">Thanh toán tại quầy lễ tân.{% if has_plan %} Có thể gia hạn mọi gói, kể cả gói thấp hơn. Gói gia hạn bắt đầu từ ngày hết hạn của gói đã mua gần nhất. Nâng cấp gói cao hơn trong 3 ngày chỉ trả phần chênh lệch nếu chưa có gói gia hạn.{% endif %}</small>
             {% endif %}
         </section>
     </div>

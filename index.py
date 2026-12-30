@@ -266,10 +266,10 @@ def member_home():
 
     membership = billing.membership_info(member)
     pending = Invoice.query.filter_by(pending_code=member.code).first()
-    plans, prices = billing.plan_options(member) if not pending else ([], {})
+    plans = dao.list_plans() if not pending else []
     return render_template("training/member.html", role="Hội viên", member=member,
                            membership=membership, pending=pending,
-                           plans=plans, prices=prices,
+                           plans=plans,
                            trainers=training.trainers(),
                            workouts=training.schedule(current_user, member.code),
                            password_error=password_error), 400 if password_error else 200
