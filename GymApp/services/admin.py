@@ -44,7 +44,7 @@ def admin_page():
         if not 1 <= month <= 12:
             abort(400)
         return render_template("admin/index.html", **context, year=today.year, month=month,
-                               report=dao.monthly_report(today.year))
+                               report=dao.monthly_report(today))
 
     if section == "rules":
         return render_template("admin/index.html", **context, max_days=TrainingRule.weekly_limit())

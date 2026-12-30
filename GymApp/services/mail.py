@@ -11,10 +11,7 @@ def send_registration(address, message):
     host = os.getenv("SMTP_HOST")
     user = os.getenv("SMTP_USER")
     password = os.getenv("SMTP_PASSWORD")
-    port = os.getenv("SMTP_PORT", "587")
-    # Mailpit chỉ nhận thư thử nghiệm trên máy cục bộ, không cần mật khẩu.
-    local = host == "127.0.0.1" and port == "1025"
-    if not (host and user and (password or local)):
+    if not (host and user and password):
         current_app.logger.warning("Chưa cấu hình SMTP để gửi email đăng ký.")
         return False
 
@@ -24,17 +21,16 @@ def send_registration(address, message):
         mail["From"] = user
         mail["To"] = address
         mail.set_content(message)
-        port = int(port)
+        port = int(os.getenv("SMTP_PORT", "587"))
         context = ssl.create_default_context()
         if port == 465:
             server = smtplib.SMTP_SSL(host, port, timeout=5, context=context)
         else:
             server = smtplib.SMTP(host, port, timeout=5)
         with server:
-            if not local:
-                if port != 465:
-                    server.starttls(context=context)
-                server.login(user, password)
+            if port != 465:
+                server.starttls(context=context)
+            server.login(user, password)
             server.send_message(mail, from_addr=user, to_addrs=[address])
         return True
     except (OSError, ValueError, OverflowError):

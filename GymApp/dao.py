@@ -91,22 +91,20 @@ def check_training_days(session, context):
 
 
 # Thống kê
-def monthly_report(year):
-    today = utils.today_vn()
-    first = date(year, 1, 1)
-    last = min(date(year, 12, 31), today)
+def monthly_report(today):
+    first = date(today.year, 1, 1)
     registrations = [0] * 12
     revenue = [0] * 12
 
     month = extract("month", Member.registered)
     rows = db.session.query(month, func.count(Member.code)).filter(
-        Member.registered.between(first, last)).group_by(month).all()
+        Member.registered.between(first, today)).group_by(month).all()
     for number, count in rows:
         registrations[int(number) - 1] = count
 
     month = extract("month", Invoice.paid_on)
     rows = db.session.query(month, func.sum(Invoice.amount)).filter(
-        Invoice.paid_on.between(first, last)).group_by(month).all()
+        Invoice.paid_on.between(first, today)).group_by(month).all()
     for number, amount in rows:
         revenue[int(number) - 1] = int(amount)
 

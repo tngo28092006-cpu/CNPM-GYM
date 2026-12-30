@@ -56,11 +56,6 @@ def find_member(key):
     return member
 
 
-# Ngày bắt đầu của gói ghi trên hóa đơn đã thanh toán
-def plan_start(invoice):
-    return invoice.valid_until - timedelta(days=invoice.months * 30)
-
-
 # Hóa đơn đã thu, theo thứ tự ngày hết hạn
 def paid_bills(member, lock=False):
     rows = (Invoice.query.filter(Invoice.member_code == member.code, Invoice.paid_on.is_not(None),
@@ -76,7 +71,7 @@ def membership_info(member):
     today = utils.today_vn()
     bills = paid_bills(member)
     periods = [
-        dict(months=bill.months, start=plan_start(bill),
+        dict(months=bill.months, start=bill.valid_until - timedelta(days=bill.months * 30),
              end=bill.valid_until)
         for bill in bills
     ]
