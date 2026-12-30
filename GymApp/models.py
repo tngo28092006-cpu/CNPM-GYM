@@ -94,15 +94,6 @@ class Workout(db.Model):
     items = db.relationship("WorkoutExercise", order_by="WorkoutExercise.id", cascade="all, delete-orphan")
 
 
-# Thu ngân
-class Payment(db.Model):
-    __tablename__ = "gym_payments"
-    id = db.Column(db.Integer, primary_key=True)
-    paid_on = db.Column(db.Date, nullable=False, index=True)
-    amount = db.Column(db.BigInteger, nullable=False)
-    member_code = db.Column(db.String(32))
-
-
 # Gói tập
 class Plan(db.Model):
     __tablename__ = "gym_plans"
@@ -135,7 +126,7 @@ class TrainingRule(db.Model):
         return rule.max_days if rule else 7
 
 
-# Phiếu chờ thanh toán trở thành hóa đơn khi có payment_id
+# Phiếu chờ thanh toán trở thành hóa đơn khi có paid_on
 class Invoice(db.Model):
     DEMO = "DEMO"
 
@@ -152,11 +143,9 @@ class Invoice(db.Model):
     months = db.Column(db.Integer, nullable=False)
     amount = db.Column(db.BigInteger, nullable=False)
     created = db.Column(db.Date, nullable=False)
-    payment_id = db.Column(db.ForeignKey("gym_payments.id"), unique=True)
+    paid_on = db.Column(db.Date, index=True)
     confirmed_by = db.Column(db.String(128))
     valid_until = db.Column(db.Date)
-    # Hóa đơn gói cũ nếu nâng cấp bằng phần tiền chênh lệch.
-    upgrade_from_id = db.Column(db.ForeignKey("gym_invoices.id"), index=True)
     # Chỉ một phiếu chờ cho mỗi hội viên, đặt NULL khi đã thu tiền.
     pending_code = db.Column(db.String(32), unique=True)
 

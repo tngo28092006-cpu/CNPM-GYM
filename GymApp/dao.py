@@ -2,7 +2,7 @@ from datetime import date, timedelta
 from sqlalchemy import event, extract, func, inspect
 
 from GymApp import db, utils
-from GymApp.models import Exercise, Invoice, Member, Payment, Plan, TrainingRule, User, Workout
+from GymApp.models import Exercise, Invoice, Member, Plan, TrainingRule, User, Workout
 
 
 # Đăng nhập
@@ -47,14 +47,14 @@ def get_pending_invoice(member_code, lock=False):
 
 def list_pending_invoices():
     return (Invoice.query.options(db.joinedload(Invoice.member))
-            .filter(Invoice.payment_id.is_(None), Invoice.pending_code == Invoice.member_code)
+            .filter(Invoice.paid_on.is_(None), Invoice.pending_code == Invoice.member_code)
             .order_by(Invoice.id.desc()).all())
 
 
 # Hạn gói tập
 def membership_end(member):
     end = db.session.query(func.max(Invoice.valid_until)).filter(
-        Invoice.member_code == member.code, Invoice.payment_id.is_not(None)).scalar()
+        Invoice.member_code == member.code, Invoice.paid_on.is_not(None)).scalar()
     return end or utils.expiry(member.registered, member.months)
 
 
@@ -104,15 +104,15 @@ def monthly_report(year):
     for number, count in rows:
         registrations[int(number) - 1] = count
 
-    month = extract("month", Payment.paid_on)
-    rows = db.session.query(month, func.sum(Payment.amount)).filter(
-        Payment.paid_on.between(first, last)).group_by(month).all()
+    month = extract("month", Invoice.paid_on)
+    rows = db.session.query(month, func.sum(Invoice.amount)).filter(
+        Invoice.paid_on.between(first, last)).group_by(month).all()
     for number, amount in rows:
         revenue[int(number) - 1] = int(amount)
 
     # Hạn gói từ hóa đơn đã thu; hồ sơ cũ chưa có hóa đơn tính 30 ngày/tháng.
     ends = db.session.query(Invoice.member_code, func.max(Invoice.valid_until).label("end")).filter(
-        Invoice.payment_id.is_not(None)).group_by(Invoice.member_code).subquery()
+        Invoice.paid_on.is_not(None)).group_by(Invoice.member_code).subquery()
     if db.engine.dialect.name == "sqlite":
         elapsed = func.julianday(today) - func.julianday(Member.registered)
     else:

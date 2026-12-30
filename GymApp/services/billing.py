@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from GymApp import dao, db, utils
-from GymApp.models import Invoice, Member, Payment, Plan, User, UserRole
+from GymApp.models import Invoice, Member, Plan, User, UserRole
 
 
 # Đăng ký hội viên
@@ -61,11 +61,11 @@ def plan_start(invoice):
     return invoice.valid_until - timedelta(days=invoice.months * 30)
 
 
-# Hóa đơn đã thu, mới thanh toán nhất ở đầu danh sách
+# Hóa đơn đã thu, theo thứ tự ngày hết hạn
 def paid_bills(member, lock=False):
-    rows = (Invoice.query.join(Payment, Invoice.payment_id == Payment.id)
-            .filter(Invoice.member_code == member.code, Invoice.valid_until.is_not(None))
-            .order_by(Payment.paid_on.desc(), Payment.id.desc()))
+    rows = (Invoice.query.filter(Invoice.member_code == member.code, Invoice.paid_on.is_not(None),
+                                 Invoice.valid_until.is_not(None))
+            .order_by(Invoice.valid_until, Invoice.id))
     if lock:
         rows = rows.populate_existing().with_for_update()
     return rows.all()
@@ -74,12 +74,11 @@ def paid_bills(member, lock=False):
 # Gói đang sử dụng và các gói đã thanh toán nhưng chưa bắt đầu
 def membership_info(member):
     today = utils.today_vn()
-    bills = sorted(paid_bills(member), key=lambda bill: (bill.valid_until, bill.id))
-    replaced = {bill.upgrade_from_id for bill in bills if bill.upgrade_from_id}
+    bills = paid_bills(member)
     periods = [
         dict(months=bill.months, start=plan_start(bill),
              end=bill.valid_until)
-        for bill in bills if bill.id not in replaced
+        for bill in bills
     ]
     queued = [period for period in periods if period["start"] > today]
     current = next((period for period in reversed(periods)
@@ -132,7 +131,7 @@ def lock_pending_invoice(invoice_id, member_code=None):
         raise ValueError("Không tìm thấy phiếu chờ thanh toán.")
     member = lock_member(invoice.member_code)
     invoice = rows.populate_existing().with_for_update().first()
-    if not invoice or invoice.payment_id is not None or invoice.pending_code != member.code:
+    if not invoice or invoice.paid_on is not None or invoice.pending_code != member.code:
         raise ValueError("Phiếu không tồn tại hoặc không còn chờ thanh toán.")
     return member, invoice
 
@@ -153,42 +152,25 @@ def confirm_payment(invoice_id, receptionist):
         raise ValueError("Thông tin số tiền hoặc thời hạn phiếu không hợp lệ.")
     today = utils.today_vn()
     bills = paid_bills(member, lock=True)
-    # Chỉ xử lý phiếu nâng cấp đã lập trước khi bỏ nghiệp vụ này.
-    if invoice.upgrade_from_id:
-        previous = bills[0] if bills else None
-        if not previous or previous.id != invoice.upgrade_from_id:
-            raise ValueError("Gói cần nâng cấp đã thay đổi. Hãy hủy phiếu và đăng ký lại.")
-        start = plan_start(previous)
-        end = utils.expiry(start, invoice.months)
-        if today >= previous.valid_until or today >= end:
-            raise ValueError("Gói cần nâng cấp đã hết hạn. Hãy hủy phiếu và đăng ký lại.")
-    else:
-        # Gói gia hạn (kể cả gói thấp hơn) nối tiếp thời hạn đã mua.
-        previous_end = max((bill.valid_until for bill in bills),
-                           default=utils.expiry(member.registered, member.months))
-        end = utils.expiry(today, invoice.months, previous_end)
-    payment = Payment(member_code=member.code, amount=invoice.amount, paid_on=today)
-    db.session.add(payment)
-    db.session.flush()
+    # Gói gia hạn nối tiếp thời hạn đã mua, không phân biệt gói cao hay thấp hơn.
+    previous_end = bills[-1].valid_until if bills else utils.expiry(member.registered, member.months)
+    end = utils.expiry(today, invoice.months, previous_end)
 
-    # Chỉ ghi nhận nếu phiếu vẫn đang chờ. Nếu không, route sẽ rollback cả khoản thu.
-    updated = Invoice.query.filter_by(id=invoice_id, payment_id=None, pending_code=member.code).update({
-        "payment_id": payment.id, "confirmed_by": receptionist.email,
+    # Chỉ ghi nhận nếu phiếu vẫn đang chờ.
+    updated = Invoice.query.filter_by(id=invoice_id, paid_on=None, pending_code=member.code).update({
+        "paid_on": today, "confirmed_by": receptionist.email,
         "valid_until": end, "pending_code": None
     })
     if not updated:
         raise ValueError("Phiếu đã được thanh toán.")
     member.months = invoice.months
-    return payment.id
 
 
-# Lịch sử thu tiền, gồm cả giao dịch trước khi có bảng hóa đơn
+# Lịch sử thu tiền
 def history(query):
-    rows = db.session.query(Payment, Invoice, Member).outerjoin(
-        Invoice, Invoice.payment_id == Payment.id
-    ).outerjoin(Member, Member.code == Payment.member_code)
+    rows = Invoice.query.join(Member).filter(Invoice.paid_on.is_not(None))
     if query:
-        rows = rows.filter(db.or_(Payment.member_code == query, Member.phone == query,
+        rows = rows.filter(db.or_(Invoice.member_code == query, Member.phone == query,
                                   Member.name.contains(query, autoescape=True),
                                   Invoice.member_name.contains(query, autoescape=True)))
-    return rows.order_by(Payment.paid_on.desc(), Payment.id.desc())
+    return rows.order_by(Invoice.paid_on.desc(), Invoice.id.desc())

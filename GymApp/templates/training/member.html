@@ -80,7 +80,7 @@
             {% if pending %}
                 <h2 class="panel-title"><i class="bi bi-receipt"></i>Chờ thanh toán</h2>
                 <div class="d-flex flex-wrap justify-content-between gap-2">
-                    <span>{{ pending.plan_name }} · {{ pending.months }} tháng{% if pending.upgrade_from_id %} · Nâng cấp{% endif %}</span>
+                    <span>{{ pending.plan_name }} · {{ pending.months }} tháng</span>
                     <strong>{{ pending.amount|money }}</strong>
                 </div>
                 <small class="mt-2">Vui lòng thanh toán tại quầy lễ tân.</small>

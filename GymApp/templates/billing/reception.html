@@ -73,7 +73,7 @@
                     </div>
                     <small>{{ item.member_code }} · {{ item.member.phone }} · {{ item.created.strftime('%d/%m/%Y') }}</small>
                     <div class="d-flex align-items-center flex-wrap gap-2 justify-content-between mt-2">
-                        <span>{{ item.plan_name }} · {{ item.months }} tháng{% if item.upgrade_from_id %} · Nâng cấp{% endif %}</span>
+                        <span>{{ item.plan_name }} · {{ item.months }} tháng</span>
                         <div class="d-flex flex-wrap gap-2">
                             {{ cancel_invoice_dialog(item) }}
                             <button class="btn btn-outline-primary" data-bs-toggle="modal"

@@ -6,7 +6,7 @@ import click
 from flask.cli import with_appcontext
 
 from GymApp import ROOT, db, utils
-from GymApp.models import Invoice, Member, Payment, Plan, User, UserRole, init_db
+from GymApp.models import Invoice, Member, Plan, User, UserRole, init_db
 
 MEMBERS = ROOT / "GymApp/data/member.json"
 
@@ -59,8 +59,7 @@ def create_demo_revenue():
         if not matches_demo(member, item) or member.name != item["name"]:
             click.echo(f"Bỏ qua {code} vì chưa có hồ sơ mẫu khớp.")
             continue
-        if (member.months or Invoice.query.filter_by(member_code=code).first()
-                or Payment.query.filter_by(member_code=code).first()):
+        if member.months or Invoice.query.filter_by(member_code=code).first():
             click.echo(f"Bỏ qua {code} vì đã có gói tập, phiếu hoặc giao dịch.")
             continue
 
@@ -80,13 +79,10 @@ def create_demo_revenue():
             paid_on = date.fromisoformat(day)
             if not start <= paid_on <= today:
                 raise click.ClickException(f"Kiểm tra ngày thanh toán mẫu của {code}.")
-            payment = Payment(member_code=code, amount=plan.price, paid_on=paid_on)
-            db.session.add(payment)
-            db.session.flush()
             end = utils.expiry(paid_on, plan.months, end)
             db.session.add(Invoice(member_code=code, member_name=member.name,
                                    plan_name=plan.name, months=plan.months, amount=plan.price,
-                                   created=paid_on, payment_id=payment.id,
+                                   created=paid_on, paid_on=paid_on,
                                    confirmed_by=Invoice.DEMO, valid_until=end))
             member.months = plan.months
             count += 1

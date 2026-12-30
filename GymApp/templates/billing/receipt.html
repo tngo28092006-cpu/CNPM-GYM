@@ -5,7 +5,7 @@
 <article class="card receipt-card mx-auto">
     <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 border-bottom pb-3">
         <div>
-            <div class="text-primary fw-bold">HD_{{ '%04d'|format(payment.id) }}</div>
+            <div class="text-primary fw-bold">HD_{{ '%04d'|format(invoice.id) }}</div>
             <h2 class="fs-4 fw-bold mb-0">Hóa đơn thanh toán</h2>
         </div>
         <span class="badge rounded-pill status d-inline-flex align-items-center gap-1 px-3 py-2">
@@ -15,26 +15,17 @@
     <dl class="contact mt-3">
         <div>
             <dt>Hội viên</dt>
-            <dd>{{ invoice.member_name if invoice else member.name if member else 'Hồ sơ cũ' }} · {{ payment.member_code or '' }}</dd>
+            <dd>{{ invoice.member_name }} · {{ invoice.member_code }}</dd>
         </div>
-        {% if invoice %}
-            <div><dt>Gói tập</dt><dd>{{ invoice.plan_name }} · {{ invoice.months }} tháng</dd></div>
-        {% endif %}
-        <div><dt>Ngày thanh toán</dt><dd>{{ payment.paid_on.strftime('%d/%m/%Y') }}</dd></div>
-        {% if invoice %}
-            <div><dt>Ngày hết hạn</dt><dd>{{ invoice.valid_until.strftime('%d/%m/%Y') if invoice.valid_until else 'Chưa ghi nhận' }}</dd></div>
-            {% if not invoice.is_demo and invoice.confirmed_by %}
-                <div><dt>Lễ tân xác nhận</dt><dd class="text-break">{{ invoice.confirmed_by }}</dd></div>
-            {% endif %}
+        <div><dt>Gói tập</dt><dd>{{ invoice.plan_name }} · {{ invoice.months }} tháng</dd></div>
+        <div><dt>Ngày thanh toán</dt><dd>{{ invoice.paid_on.strftime('%d/%m/%Y') }}</dd></div>
+        <div><dt>Ngày hết hạn</dt><dd>{{ invoice.valid_until.strftime('%d/%m/%Y') if invoice.valid_until else 'Chưa ghi nhận' }}</dd></div>
+        {% if not invoice.is_demo and invoice.confirmed_by %}
+            <div><dt>Lễ tân xác nhận</dt><dd class="text-break">{{ invoice.confirmed_by }}</dd></div>
         {% endif %}
     </dl>
-    {% if invoice and invoice.upgrade_from_id %}
-        <p>Thanh toán phần chênh lệch nâng cấp gói tập.</p>
-    {% elif not invoice %}
-        <p class="text-secondary">Giao dịch cũ chưa lưu thông tin gói và người xác nhận.</p>
-    {% endif %}
     <div class="receipt-total">
-        <span>Tổng đã thu</span><strong>{{ payment.amount|money }}</strong>
+        <span>Tổng đã thu</span><strong>{{ invoice.amount|money }}</strong>
     </div>
     <div class="text-end mt-4">
         <a class="btn btn-primary" href="{{ url_for('cashier', q=request.args.get('q', ''), page=request.args.get('page', 1)) }}">Quay lại</a>

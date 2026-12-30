@@ -13,19 +13,19 @@
         <table class="table align-middle mb-0">
             <thead><tr><th>Hóa đơn</th><th>Ngày thu</th><th>Hội viên</th><th>Gói tập</th><th>Số tiền</th><th class="text-end">Thao tác</th></tr></thead>
             <tbody>
-            {% for payment, invoice, member in history.items %}
+            {% for invoice in history.items %}
                 <tr>
-                    <td>HD_{{ '%04d'|format(payment.id) }}</td>
-                    <td>{{ payment.paid_on.strftime('%d/%m/%Y') }}</td>
+                    <td>HD_{{ '%04d'|format(invoice.id) }}</td>
+                    <td>{{ invoice.paid_on.strftime('%d/%m/%Y') }}</td>
                     <td>
-                        <a href="{{ url_for('cashier', q=payment.member_code) }}">
-                            {{ invoice.member_name if invoice else member.name if member else 'Hồ sơ cũ' }}
-                            <small>{{ payment.member_code or '' }}</small>
+                        <a href="{{ url_for('cashier', q=invoice.member_code) }}">
+                            {{ invoice.member_name }}
+                            <small>{{ invoice.member_code }}</small>
                         </a>
                     </td>
-                    <td>{{ invoice.plan_name if invoice else '—' }}</td>
-                    <td class="fw-bold text-nowrap">{{ payment.amount|money }}</td>
-                    <td class="actions text-end"><a class="btn btn-outline-primary" href="{{ url_for('receipt', payment_id=payment.id, q=query, page=history.page) }}">Xem hóa đơn</a></td>
+                    <td>{{ invoice.plan_name }}</td>
+                    <td class="fw-bold text-nowrap">{{ invoice.amount|money }}</td>
+                    <td class="actions text-end"><a class="btn btn-outline-primary" href="{{ url_for('receipt', invoice_id=invoice.id, q=query, page=history.page) }}">Xem hóa đơn</a></td>
                 </tr>
             {% else %}
                 <tr><td colspan="6" class="text-center py-4">Không có giao dịch phù hợp.</td></tr>

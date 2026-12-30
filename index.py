@@ -6,7 +6,7 @@ from GymApp import create_app, dao, db, login, utils
 from GymApp.services import admin as admin_panel, billing, training
 from GymApp.services.seed_data import seed_demo
 from GymApp.services.mail import send_registration
-from GymApp.models import Invoice, Member, Payment, TrainingRule, UserRole, init_db
+from GymApp.models import Invoice, TrainingRule, UserRole, init_db
 
 app = create_app()
 app.jinja_env.globals["today_vn"] = utils.today_vn
@@ -206,9 +206,9 @@ def cancel_invoice(invoice_id):
 def confirm_payment(invoice_id):
     require_role(UserRole.RECEPTIONIST)
     try:
-        payment_id = billing.confirm_payment(invoice_id, current_user)
+        billing.confirm_payment(invoice_id, current_user)
         db.session.commit()
-        flash(f"Đã thu tiền và gửi hóa đơn HD_{payment_id:04} cho Thu ngân.", "success")
+        flash(f"Đã thu tiền và gửi hóa đơn HD_{invoice_id:04} cho Thu ngân.", "success")
     except ValueError as error:
         db.session.rollback()
         flash(str(error), "danger")
@@ -225,15 +225,12 @@ def cashier():
     return render_template("billing/cashier.html", role="Thu ngân", history=history, query=query)
 
 
-@app.get("/cashier/invoices/<int:payment_id>")
+@app.get("/cashier/invoices/<int:invoice_id>")
 @login_required
-def receipt(payment_id):
+def receipt(invoice_id):
     require_role(UserRole.CASHIER)
-    payment = db.get_or_404(Payment, payment_id)
-    invoice = Invoice.query.filter_by(payment_id=payment_id).first()
-    member = db.session.get(Member, payment.member_code) if payment.member_code else None
-    return render_template("billing/receipt.html", role="Thu ngân", payment=payment,
-                           invoice=invoice, member=member)
+    invoice = Invoice.query.filter(Invoice.id == invoice_id, Invoice.paid_on.is_not(None)).first_or_404()
+    return render_template("billing/receipt.html", role="Thu ngân", invoice=invoice)
 
 
 # Hội viên

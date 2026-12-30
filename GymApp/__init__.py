@@ -5,6 +5,7 @@ from pathlib import Path
 import click
 import pymysql
 from dotenv import load_dotenv, set_key
+from sqlalchemy import inspect
 from sqlalchemy.engine import URL
 from flask import Flask
 from flask_login import LoginManager
@@ -39,6 +40,15 @@ def create_app():
     db.init_app(app)
     login.init_app(app)
     CSRFProtect(app)
+    # Không chạy code mới trên CSDL thanh toán cũ trước khi chuyển đổi.
+    if database_url.startswith("mysql"):
+        with app.app_context():
+            schema = inspect(db.engine)
+            if schema.has_table("gym_payments") or (
+                schema.has_table("gym_invoices")
+                and "paid_on" not in {column["name"] for column in schema.get_columns("gym_invoices")}
+            ):
+                raise click.ClickException("Dừng ứng dụng và chạy python -m GymApp.merge_invoices để gộp hóa đơn.")
     return app
 
 
