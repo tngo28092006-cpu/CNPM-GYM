@@ -50,11 +50,22 @@ def login_view():
 
 # Gửi xác nhận sau khi đã lưu tài khoản
 def registration_notice(member, has_plan):
+    next_step = ("Vui lòng thanh toán tại quầy lễ tân để kích hoạt gói tập."
+                 if has_plan else "Bạn có thể chọn gói tập sau khi đăng nhập hoặc tại quầy lễ tân.")
     message = f"Đăng ký thành công. Mã hội viên của bạn là {member.code}."
     if has_plan:
-        message += " Vui lòng thanh toán tại quầy lễ tân để kích hoạt gói tập."
+        message += " " + next_step
     flash(message, "success")
-    if send_registration(member.user.email, message):
+    email_message = (
+        f"Xin chào {member.name},\n\n"
+        "Cảm ơn bạn đã đăng ký tại NPTGym. Tài khoản của bạn đã được tạo thành công.\n\n"
+        f"Mã hội viên: {member.code}\n"
+        f"Email đăng nhập: {member.user.email}\n\n"
+        f"{next_step}\n\n"
+        "Chúc bạn có những buổi tập thật hiệu quả tại NPTGym!\n\n"
+        "Trân trọng,\nNPTGym"
+    )
+    if send_registration(member.user.email, email_message):
         flash("Đã gửi email xác nhận đăng ký.", "success")
     else:
         flash("Tài khoản đã được lưu, nhưng chưa gửi được email xác nhận.", "warning")
