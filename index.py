@@ -114,7 +114,7 @@ def admin():
 @app.post("/admin/manage/<section>")
 @login_required
 def manage(section):
-    if section not in ("plans", "moves", "profile"):
+    if section not in ("plans", "moves"):
         abort(404)
     require_role(UserRole.ADMIN)
     try:
@@ -125,9 +125,7 @@ def manage(section):
         return {"error": str(error)}, 400
     except IntegrityError:
         db.session.rollback()
-        return {"error": "Mã bài tập, email hoặc số điện thoại đã tồn tại."}, 409
-    if section == "profile":
-        flash("Đã đổi mật khẩu thành công.", "success")
+        return {"error": "Mã bài tập đã tồn tại hoặc dữ liệu đã thay đổi."}, 409
     return {"ok": True}
 
 

@@ -1,5 +1,4 @@
 {% extends "layout/portal.html" %}
-{% from "layout/components.html" import password_button %}
 {% set role = 'Quản trị viên' %}
 {% set label = sections[section][0] %}
 {% set subtitle = sections[section][2] %}
@@ -25,12 +24,7 @@
         {% include "admin/list.html" %}
     {% endif %}
 {% endblock %}
-{% block profile_actions %}
-    {{ password_button('admin-password') }}
-{% endblock %}
-
 {% block account %}
     {{ super() }}
-    {% include "admin/account.html" %}
     <script defer src="{{ url_for('static', filename='js/admin.js') }}"></script>
 {% endblock %}

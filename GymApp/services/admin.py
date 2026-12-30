@@ -1,5 +1,4 @@
 from flask import abort, render_template, request
-from flask_login import current_user
 
 from GymApp import dao, db, utils
 from GymApp.models import Exercise, Plan, TrainingRule, WorkoutExercise
@@ -73,12 +72,6 @@ def text(form, key, limit=80):
 
 # QTV
 def change(section, form):
-    if section == "profile":
-        current_user.change_password(form.get("current", ""),
-                                     form.get("password", ""),
-                                     form.get("confirm"))
-        return
-
     code = text(form, "code", 32)
     action = form.get("action")
     if action not in ("create", "update", "delete"):
