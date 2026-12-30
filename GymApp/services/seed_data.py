@@ -18,20 +18,17 @@ def matches_demo(member, item):
             and member.user.phone == item["phone"] and member.phone == item["phone"])
 
 
-# Hội viên mẫu, chỉ dùng khi chạy với --members hoặc --update-accounts
-def create_demo_members(update_accounts=False):
+# Hội viên mẫu, không ghi đè tài khoản đã có
+def create_demo_members():
     members = json.loads(MEMBERS.read_text(encoding="utf-8"))
     trainers = {u.email: u.id for u in User.query.filter_by(role=UserRole.TRAINER)}
-    created = updated = 0
+    created = 0
     for item in members:
         code = item["code"]
         email = item["email"]
         phone = item["phone"]
         member = db.session.get(Member, code)
         if matches_demo(member, item):
-            if update_accounts and not member.user.check_password(item["password"]):
-                member.user.set_password(item["password"])
-                updated += 1
             continue
 
         existing = User.query.filter((User.email == email) | (User.phone == phone)).first()
@@ -48,8 +45,7 @@ def create_demo_members(update_accounts=False):
         created += 1
 
     db.session.commit()
-    click.echo(f"Đã thêm {created} hội viên mẫu. Cập nhật {updated} tài khoản cũ. "
-               f"Giữ nguyên {len(members) - created - updated} tài khoản.")
+    click.echo(f"Đã thêm {created} hội viên mẫu. Giữ nguyên {len(members) - created} tài khoản.")
 
 
 # Doanh thu mẫu cho các tài khoản trong member.json
@@ -102,14 +98,13 @@ def create_demo_revenue():
 @click.command("seed-demo")
 @click.option("--members", is_flag=True, help="Thêm hội viên từ member.json.")
 @click.option("--revenue", is_flag=True, help="Thêm doanh thu cho hội viên mẫu.")
-@click.option("--update-accounts", is_flag=True, help="Đồng bộ mật khẩu của hội viên mẫu khớp member.json.")
 @with_appcontext
-def seed_demo(members, revenue, update_accounts):
+def seed_demo(members, revenue):
     """Nạp dữ liệu thử nghiệm."""
     init_db()
-    if not (members or revenue or update_accounts):
+    if not (members or revenue):
         members = revenue = True
-    if members or update_accounts:
-        create_demo_members(update_accounts=update_accounts)
+    if members:
+        create_demo_members()
     if revenue:
         create_demo_revenue()

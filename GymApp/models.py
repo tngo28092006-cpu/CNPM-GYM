@@ -80,7 +80,6 @@ class Member(db.Model):
     user_id = db.Column(db.ForeignKey("gym_users.id"), unique=True)
     trainer_id = db.Column(db.ForeignKey("gym_users.id"), index=True)
     user = db.relationship(User, foreign_keys=[user_id])
-    sessions = db.relationship("Workout", cascade="all, delete-orphan")
 
 
 # Lịch tập
