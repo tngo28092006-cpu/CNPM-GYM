@@ -8,59 +8,37 @@ from flask.cli import with_appcontext
 from GymApp import ROOT, db, utils
 from GymApp.models import Invoice, Member, Plan, User, UserRole, init_db
 
-MEMBERS = ROOT / "GymApp/data/member.json"
 
-
-# Nhận diện hội viên mẫu theo thông tin hiện tại trong member.json.
-def matches_demo(member, item):
-    return (member and member.user and member.user.role == UserRole.MEMBER
-            and member.user.email == item["email"]
-            and member.user.phone == item["phone"] and member.phone == item["phone"])
-
-
-# Hội viên mẫu, không ghi đè tài khoản đã có
-def create_demo_members():
-    members = json.loads(MEMBERS.read_text(encoding="utf-8"))
+@click.command("seed-demo")
+@with_appcontext
+def seed_demo():
+    """Nạp hội viên và doanh thu mẫu."""
+    init_db()
+    members = json.loads((ROOT / "GymApp/data/member.json").read_text(encoding="utf-8"))
     trainers = {u.email: u.id for u in User.query.filter_by(role=UserRole.TRAINER)}
-    created = 0
-    for item in members:
-        code = item["code"]
-        email = item["email"]
-        phone = item["phone"]
-        member = db.session.get(Member, code)
-        if matches_demo(member, item):
-            continue
-
-        existing = User.query.filter((User.email == email) | (User.phone == phone)).first()
-        if existing or member or Member.query.filter_by(phone=phone).first():
-            db.session.rollback()
-            raise click.ClickException(f"{code} bị trùng mã, email hoặc số điện thoại. Không ghi đè dữ liệu.")
-
-        user = User(email=email, phone=phone, role=UserRole.MEMBER)
-        user.set_password(item["password"])
-        member = Member(code=code, name=item["name"], phone=phone,
-                        registered=date.fromisoformat(item["registered"]), months=0, user=user, gender=item["gender"],
-                        birth_year=item["birth_year"], trainer_id=trainers.get(item["trainer"]))
-        db.session.add(member)
-        created += 1
-
-    db.session.commit()
-    click.echo(f"Đã thêm {created} hội viên mẫu. Giữ nguyên {len(members) - created} tài khoản.")
-
-
-# Doanh thu mẫu cho các tài khoản trong member.json
-def create_demo_revenue():
-    today = utils.today_vn()
     plans = {plan.months: plan for plan in Plan.query.all()}
-    count = total = 0
-    for item in json.loads(MEMBERS.read_text(encoding="utf-8")):
-        code = item["code"]
+    today = utils.today_vn()
+    created = count = total = 0
+
+    for item in members:
+        code, email, phone = item["code"], item["email"], item["phone"]
         member = Member.query.filter_by(code=code).with_for_update().first()
-        if not matches_demo(member, item) or member.name != item["name"]:
-            click.echo(f"Bỏ qua {code} vì chưa có hồ sơ mẫu khớp.")
-            continue
-        if member.months or Invoice.query.filter_by(member_code=code).first():
-            click.echo(f"Bỏ qua {code} vì đã có gói tập, phiếu hoặc giao dịch.")
+        # Không ghi đè hồ sơ hoặc mật khẩu đã có.
+        if not (member and member.user and member.user.role == UserRole.MEMBER
+                and member.user.email == email and member.user.phone == phone and member.phone == phone):
+            existing = User.query.filter((User.email == email) | (User.phone == phone)).first()
+            if existing or member or Member.query.filter_by(phone=phone).first():
+                raise click.ClickException(f"{code} bị trùng mã, email hoặc số điện thoại. Không ghi đè dữ liệu.")
+
+            user = User(email=email, phone=phone, role=UserRole.MEMBER)
+            user.set_password(item["password"])
+            member = Member(code=code, name=item["name"], phone=phone,
+                            registered=date.fromisoformat(item["registered"]), months=0, user=user,
+                            gender=item["gender"], birth_year=item["birth_year"], trainer_id=trainers.get(item["trainer"]))
+            db.session.add(member)
+            created += 1
+
+        if member.name != item["name"] or member.months or Invoice.query.filter_by(member_code=code).first():
             continue
 
         plan = plans.get(item["months"])
@@ -87,20 +65,6 @@ def create_demo_revenue():
             member.months = plan.months
             count += 1
             total += plan.price
+
     db.session.commit()
-    click.echo(f"Đã thêm {count} hóa đơn mẫu, tổng {utils.money(total)}.")
-
-
-@click.command("seed-demo")
-@click.option("--members", is_flag=True, help="Thêm hội viên từ member.json.")
-@click.option("--revenue", is_flag=True, help="Thêm doanh thu cho hội viên mẫu.")
-@with_appcontext
-def seed_demo(members, revenue):
-    """Nạp dữ liệu thử nghiệm."""
-    init_db()
-    if not (members or revenue):
-        members = revenue = True
-    if members:
-        create_demo_members()
-    if revenue:
-        create_demo_revenue()
+    click.echo(f"Đã thêm {created} hội viên và {count} hóa đơn mẫu, tổng {utils.money(total)}.")

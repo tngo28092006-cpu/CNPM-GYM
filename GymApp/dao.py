@@ -111,10 +111,7 @@ def monthly_report(today):
     # Hạn gói từ hóa đơn đã thu; hồ sơ cũ chưa có hóa đơn tính 30 ngày/tháng.
     ends = db.session.query(Invoice.member_code, func.max(Invoice.valid_until).label("end")).filter(
         Invoice.paid_on.is_not(None)).group_by(Invoice.member_code).subquery()
-    if db.engine.dialect.name == "sqlite":
-        elapsed = func.julianday(today) - func.julianday(Member.registered)
-    else:
-        elapsed = func.datediff(today, Member.registered)
+    elapsed = func.datediff(today, Member.registered)
     active = db.session.query(func.count(Member.code)).outerjoin(
         ends, ends.c.member_code == Member.code).filter(
         Member.registered <= today,
