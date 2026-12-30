@@ -1,8 +1,8 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from sqlalchemy import event, extract, func, inspect
 
-from GymApp import db
-from GymApp.models import User, Member, Workout, Payment, TrainingRule, Invoice, Plan
+from GymApp import db, utils
+from GymApp.models import Exercise, Invoice, Member, Payment, Plan, TrainingRule, User, Workout
 
 
 # Đăng nhập
@@ -17,27 +17,45 @@ def auth_user(username, password):
         return user
 
 
-def today_vn():
-    return datetime.now(timezone(timedelta(hours=7))).date()
+# Hồ sơ hội viên và danh sách hội viên được phân công cho HLV
+def get_member_by_user(user_id, required=False):
+    query = Member.query.filter_by(user_id=user_id)
+    return query.first_or_404() if required else query.first()
 
 
-# Danh sách gói tập, sắp xếp theo thời hạn
+def list_members(trainer_id):
+    return Member.query.filter_by(trainer_id=trainer_id).order_by(Member.name).all()
+
+
+# Danh mục gói tập và bài tập
 def list_plans():
     return Plan.query.filter(Plan.months >= 0).order_by(Plan.months).all()
 
 
-# Mỗi tháng tập có 30 ngày. Ngày hết hạn là ngày đầu tiên không còn được tập.
-def expiry(start, months, previous_end=None):
-    if previous_end and previous_end > start:
-        start = previous_end
-    return start + timedelta(days=30 * months)
+def list_exercises(active_only=False):
+    query = Exercise.query
+    if active_only:
+        query = query.filter_by(status="Đang sử dụng")
+    return query.order_by(Exercise.code).all()
+
+
+# Phiếu chờ thanh toán
+def get_pending_invoice(member_code, lock=False):
+    query = Invoice.query.filter_by(pending_code=member_code)
+    return (query.with_for_update() if lock else query).first()
+
+
+def list_pending_invoices():
+    return (Invoice.query.options(db.joinedload(Invoice.member))
+            .filter(Invoice.payment_id.is_(None), Invoice.pending_code == Invoice.member_code)
+            .order_by(Invoice.id.desc()).all())
 
 
 # Hạn gói tập
 def membership_end(member):
     end = db.session.query(func.max(Invoice.valid_until)).filter(
         Invoice.member_code == member.code, Invoice.payment_id.is_not(None)).scalar()
-    return end or expiry(member.registered, member.months)
+    return end or utils.expiry(member.registered, member.months)
 
 
 # Giới hạn ngày tập theo hội viên
@@ -74,7 +92,7 @@ def check_training_days(session, context):
 
 # Thống kê
 def monthly_report(year):
-    today = today_vn()
+    today = utils.today_vn()
     first = date(year, 1, 1)
     last = min(date(year, 12, 31), today)
     registrations = [0] * 12

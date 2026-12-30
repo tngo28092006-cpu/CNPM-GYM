@@ -1,6 +1,6 @@
 from datetime import timedelta
 
-from GymApp import dao, db
+from GymApp import dao, db, utils
 from GymApp.models import Invoice, Member, Payment, Plan, User, UserRole
 
 
@@ -21,7 +21,7 @@ def register_member(form):
         raise ValueError("Mật khẩu cần 8–128 ký tự và không được chỉ chứa khoảng trắng.")
     if password != form.get("confirm"):
         raise ValueError("Mật khẩu xác nhận không khớp.")
-    if gender not in ("Nam", "Nữ", "Khác") or not year or not 1900 <= year <= dao.today_vn().year:
+    if gender not in ("Nam", "Nữ", "Khác") or not year or not 1900 <= year <= utils.today_vn().year:
         raise ValueError("Kiểm tra giới tính và năm sinh.")
     duplicate = User.query.filter((User.email == email) | (User.phone == phone)).first()
     if duplicate or Member.query.filter_by(phone=phone).first():
@@ -37,7 +37,7 @@ def register_member(form):
     while f"HV_{number:03}" in codes:
         number += 1
     member = Member(code=f"HV_{number:03}", name=name, phone=phone,
-                    months=0, registered=dao.today_vn(), gender=gender, birth_year=year, user=user)
+                    months=0, registered=utils.today_vn(), gender=gender, birth_year=year, user=user)
     db.session.add(member)
     db.session.flush()
     return member
@@ -63,8 +63,7 @@ def plan_start(invoice):
 
 # Hóa đơn đã thu, mới thanh toán nhất ở đầu danh sách
 def paid_bills(member, lock=False):
-    rows = (db.session.query(Invoice, Payment.paid_on)
-            .join(Payment, Invoice.payment_id == Payment.id)
+    rows = (Invoice.query.join(Payment, Invoice.payment_id == Payment.id)
             .filter(Invoice.member_code == member.code, Invoice.valid_until.is_not(None))
             .order_by(Payment.paid_on.desc(), Payment.id.desc()))
     if lock:
@@ -72,16 +71,10 @@ def paid_bills(member, lock=False):
     return rows.all()
 
 
-def coverage_end(member, bills):
-    return max((bill.valid_until for bill, _ in bills),
-               default=dao.expiry(member.registered, member.months))
-
-
 # Gói đang sử dụng và các gói đã thanh toán nhưng chưa bắt đầu
 def membership_info(member):
-    today = dao.today_vn()
-    bills = sorted((bill for bill, _ in paid_bills(member)),
-                   key=lambda bill: (bill.valid_until, bill.id))
+    today = utils.today_vn()
+    bills = sorted(paid_bills(member), key=lambda bill: (bill.valid_until, bill.id))
     replaced = {bill.upgrade_from_id for bill in bills if bill.upgrade_from_id}
     periods = [
         dict(months=bill.months, start=plan_start(bill),
@@ -92,7 +85,7 @@ def membership_info(member):
     current = next((period for period in reversed(periods)
                     if period["start"] <= today < period["end"]), None)
     previous = next((period for period in reversed(periods) if period["end"] <= today), None)
-    coverage_end = periods[-1]["end"] if periods else dao.expiry(member.registered, member.months)
+    coverage_end = periods[-1]["end"] if periods else utils.expiry(member.registered, member.months)
     if not periods:
         current = dict(months=member.months, start=member.registered, end=coverage_end)
     elif not current and queued and not previous and member.registered <= today:
@@ -119,11 +112,11 @@ def create_invoice(member, plan_code):
     plan = db.session.get(Plan, plan_code, populate_existing=True, with_for_update=True)
     if not plan:
         raise ValueError("Gói tập không hợp lệ.")
-    if Invoice.query.filter_by(pending_code=member.code).with_for_update().first():
+    if dao.get_pending_invoice(member.code, lock=True):
         raise ValueError("Hội viên đã có phiếu chờ thanh toán.")
 
     invoice = Invoice(member_code=member.code, member_name=member.name,
-                      pending_code=member.code, created=dao.today_vn(),
+                      pending_code=member.code, created=utils.today_vn(),
                       plan_name=plan.name, months=plan.months, amount=plan.price)
     db.session.add(invoice)
     return invoice
@@ -158,20 +151,22 @@ def confirm_payment(invoice_id, receptionist):
     member, invoice = lock_pending_invoice(invoice_id)
     if invoice.amount < 0 or invoice.months <= 0:
         raise ValueError("Thông tin số tiền hoặc thời hạn phiếu không hợp lệ.")
-    today = dao.today_vn()
+    today = utils.today_vn()
     bills = paid_bills(member, lock=True)
     # Chỉ xử lý phiếu nâng cấp đã lập trước khi bỏ nghiệp vụ này.
     if invoice.upgrade_from_id:
-        previous = bills[0][0] if bills else None
+        previous = bills[0] if bills else None
         if not previous or previous.id != invoice.upgrade_from_id:
             raise ValueError("Gói cần nâng cấp đã thay đổi. Hãy hủy phiếu và đăng ký lại.")
         start = plan_start(previous)
-        end = dao.expiry(start, invoice.months)
+        end = utils.expiry(start, invoice.months)
         if today >= previous.valid_until or today >= end:
             raise ValueError("Gói cần nâng cấp đã hết hạn. Hãy hủy phiếu và đăng ký lại.")
     else:
         # Gói gia hạn (kể cả gói thấp hơn) nối tiếp thời hạn đã mua.
-        end = dao.expiry(today, invoice.months, coverage_end(member, bills))
+        previous_end = max((bill.valid_until for bill in bills),
+                           default=utils.expiry(member.registered, member.months))
+        end = utils.expiry(today, invoice.months, previous_end)
     payment = Payment(member_code=member.code, amount=invoice.amount, paid_on=today)
     db.session.add(payment)
     db.session.flush()

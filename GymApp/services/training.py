@@ -1,7 +1,7 @@
 import json
 from datetime import date, timedelta
 
-from GymApp import ROOT, dao, db
+from GymApp import ROOT, dao, db, utils
 from GymApp.models import Exercise, Member, User, UserRole, Workout, WorkoutExercise
 
 
@@ -79,7 +79,7 @@ def assigned_member(trainer, code):
 
 # Kiểm tra trước khi lưu toàn bộ các ngày
 def validate_schedule(trainer, member, days, items, exclude_id=None):
-    today = dao.today_vn()
+    today = utils.today_vn()
     end = dao.membership_end(member)
     if any(day < today for day in days):
         raise ValueError("Không thể lập lịch cho ngày đã qua.")
@@ -119,14 +119,14 @@ def editable_workout(trainer, workout_id):
     return (Workout.query.join(Member, Member.code == Workout.member_code)
             .filter(Workout.id == workout_id, Workout.trainer_id == trainer.id,
                     Member.trainer_id == trainer.id, Workout.status == "Đã lên lịch",
-                    Workout.day >= dao.today_vn()).first())
+                    Workout.day >= utils.today_vn()).first())
 
 
 def edit_workout(trainer, workout, form):
     member = assigned_member(trainer, workout.member_code)
     workout = (Workout.query.filter_by(id=workout.id, trainer_id=trainer.id)
                .populate_existing().with_for_update().first())
-    if not workout or workout.day < dao.today_vn() or workout.status != "Đã lên lịch":
+    if not workout or workout.day < utils.today_vn() or workout.status != "Đã lên lịch":
         raise ValueError("Không tìm thấy lịch tập có thể sửa.")
     if form.get("member_code", member.code) != member.code:
         raise ValueError("Không được đổi hội viên của lịch đã lập.")
@@ -142,7 +142,7 @@ def edit_workout(trainer, workout, form):
 # Hủy lịch chưa qua do chính HLV lập
 def cancel_workout(trainer, workout_id):
     workout = Workout.query.filter_by(id=workout_id, trainer_id=trainer.id).with_for_update().first()
-    if not workout or workout.status != "Đã lên lịch" or workout.day < dao.today_vn():
+    if not workout or workout.status != "Đã lên lịch" or workout.day < utils.today_vn():
         raise ValueError("Không tìm thấy lịch tập có thể hủy.")
     workout.status = "Đã hủy"
 
@@ -155,4 +155,4 @@ def schedule(user, member_code=None):
         rows = rows.filter(Workout.trainer_id == user.id)
     else:
         rows = rows.filter(Workout.member_code == member_code)
-    return rows.order_by(Workout.day < dao.today_vn(), Workout.day, Workout.id).all()
+    return rows.order_by(Workout.day < utils.today_vn(), Workout.day, Workout.id).all()

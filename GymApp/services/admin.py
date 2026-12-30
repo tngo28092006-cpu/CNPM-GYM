@@ -1,7 +1,7 @@
 from flask import abort, render_template, request
 from flask_login import current_user
 
-from GymApp import dao, db
+from GymApp import dao, db, utils
 from GymApp.models import Exercise, Plan, TrainingRule, WorkoutExercise
 
 
@@ -19,17 +19,13 @@ HEADERS = {
 }
 
 
-def money(amount):
-    return f"{amount:,} ₫".replace(",", ".")
-
-
 # Danh mục
 def records(section):
     if section == "moves":
         return [[e.code, e.name, e.muscle, e.equipment, e.status]
-                for e in Exercise.query.order_by(Exercise.code)]
+                for e in dao.list_exercises()]
     if section == "plans":
-        return [[p.code, p.name, f"{p.months} tháng", money(p.price)]
+        return [[p.code, p.name, f"{p.months} tháng", utils.money(p.price)]
                 for p in dao.list_plans()]
 
 
@@ -38,7 +34,7 @@ def admin_page():
     section = request.args.get("section", "stats")
     if section not in SECTIONS:
         abort(404)
-    today = dao.today_vn()
+    today = utils.today_vn()
     context = dict(section=section, sections=SECTIONS, headers=HEADERS)
 
     if section == "stats":
@@ -58,11 +54,11 @@ def admin_page():
     columns = (2, 4) if section == "moves" else (2,)
     filters = {i: sorted({row[i] for row in rows}) for i in columns}
     query = request.args.get("q", "").strip()
+    params = {f"f{i}": request.args.get(f"f{i}", "") for i in columns}
     rows = [row for row in rows if query.casefold() in " ".join(row).casefold()
-            and all(request.args.get(f"f{i}") in (None, "", row[i]) for i in columns)]
+            and all(params[f"f{i}"] in ("", row[i]) for i in columns)]
     pages = max(1, (len(rows) + 7) // 8)
     page = min(pages, max(1, request.args.get("page", 1, type=int)))
-    params = {f"f{i}": request.args.get(f"f{i}", "") for i in columns}
     return render_template("admin/index.html", **context, rows=rows[(page-1)*8:page*8],
                            filters=filters, query=query,
                            page=page, pages=pages, params=params)

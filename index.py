@@ -2,16 +2,15 @@ from flask import abort, flash, redirect, render_template, request, session, url
 from flask_login import current_user, login_required, login_user, logout_user
 from sqlalchemy.exc import IntegrityError
 
-from GymApp import create_app, dao, db, login
+from GymApp import create_app, dao, db, login, utils
 from GymApp.services import admin as admin_panel, billing, training
 from GymApp.services.seed_data import seed_demo
 from GymApp.services.mail import send_registration
-from GymApp.models import (Exercise, Invoice, Member, Payment,
-                           TrainingRule, UserRole, init_db)
+from GymApp.models import Invoice, Member, Payment, TrainingRule, UserRole, init_db
 
 app = create_app()
-app.jinja_env.globals["today_vn"] = dao.today_vn
-app.add_template_filter(admin_panel.money, "money")
+app.jinja_env.globals["today_vn"] = utils.today_vn
+app.add_template_filter(utils.money, "money")
 login.user_loader(dao.get_user_by_id)
 app.cli.add_command(seed_demo)
 
@@ -25,6 +24,11 @@ HOME = {
 }
 
 
+def require_role(role):
+    if current_user.role != role:
+        abort(403)
+
+
 # Đăng nhập
 @app.route("/login", methods=["GET", "POST"])
 @app.route("/", methods=["GET", "POST"])
@@ -34,7 +38,7 @@ def login_view():
     error = None
     if request.method == "POST":
         user = dao.auth_user(request.form.get("username", ""), request.form.get("password", ""))
-        if user and user.role == UserRole.MEMBER and not Member.query.filter_by(user_id=user.id).first():
+        if user and user.role == UserRole.MEMBER and not dao.get_member_by_user(user.id):
             user = None
         if user and user.role in HOME:
             session.clear()
@@ -80,7 +84,7 @@ def register_view():
             registration_notice(member, bool(plan_code))
             return redirect(url_for("login_view"))
 
-    return render_template("auth/register.html", error=error, today=dao.today_vn(),
+    return render_template("auth/register.html", error=error, today=utils.today_vn(),
                            plans=dao.list_plans()), 400 if error else 200
 
 
@@ -94,8 +98,7 @@ def logout():
 
 @app.after_request
 def private_pages(response):
-    if request.endpoint in ("login_view", "register_view", "admin", "reception", "cashier", "receipt",
-                            "member_home", "trainer_home"):
+    if request.endpoint in HOME.values() or request.endpoint in ("login_view", "register_view", "receipt"):
         response.cache_control.no_store = True
     return response
 
@@ -104,8 +107,7 @@ def private_pages(response):
 @app.get("/admin")
 @login_required
 def admin():
-    if current_user.role != UserRole.ADMIN:
-        abort(403)
+    require_role(UserRole.ADMIN)
     return admin_panel.admin_page()
 
 
@@ -114,8 +116,7 @@ def admin():
 def manage(section):
     if section not in ("plans", "moves", "profile"):
         abort(404)
-    if current_user.role != UserRole.ADMIN:
-        abort(403)
+    require_role(UserRole.ADMIN)
     try:
         admin_panel.change(section, request.form)
         db.session.commit()
@@ -134,8 +135,7 @@ def manage(section):
 @app.post("/admin/rules")
 @login_required
 def save_rule():
-    if current_user.role != UserRole.ADMIN:
-        abort(403)
+    require_role(UserRole.ADMIN)
     days = request.form.get("max_days", type=int)
     if days not in range(1, 8):
         flash("Số ngày tập phải từ 1 đến 7.", "danger")
@@ -150,8 +150,7 @@ def save_rule():
 @app.route("/reception", methods=["GET", "POST"])
 @login_required
 def reception():
-    if current_user.role != UserRole.RECEPTIONIST:
-        abort(403)
+    require_role(UserRole.RECEPTIONIST)
 
     found_member = None
     if request.method == "POST":
@@ -178,11 +177,9 @@ def reception():
             db.session.rollback()
             flash("Trùng thông tin hội viên hoặc đã có phiếu đang chờ.", "danger")
 
-    return render_template("billing/reception.html", role="Lễ tân", today=dao.today_vn(),
+    return render_template("billing/reception.html", role="Lễ tân", today=utils.today_vn(),
                            plans=dao.list_plans(), found_member=found_member,
-                           pending=Invoice.query.options(db.joinedload(Invoice.member))
-                           .filter(Invoice.payment_id.is_(None), Invoice.pending_code == Invoice.member_code)
-                           .order_by(Invoice.id.desc()).all())
+                           pending=dao.list_pending_invoices())
 
 
 # Hủy phiếu tại quầy hoặc tài khoản hội viên
@@ -190,7 +187,7 @@ def reception():
 @login_required
 def cancel_invoice(invoice_id):
     if current_user.role == UserRole.MEMBER:
-        member = Member.query.filter_by(user_id=current_user.id).first_or_404()
+        member = dao.get_member_by_user(current_user.id, required=True)
         member_code, home = member.code, "member_home"
     elif current_user.role == UserRole.RECEPTIONIST:
         member_code, home = None, "reception"
@@ -209,8 +206,7 @@ def cancel_invoice(invoice_id):
 @app.post("/reception/confirm/<int:invoice_id>")
 @login_required
 def confirm_payment(invoice_id):
-    if current_user.role != UserRole.RECEPTIONIST:
-        abort(403)
+    require_role(UserRole.RECEPTIONIST)
     try:
         payment_id = billing.confirm_payment(invoice_id, current_user)
         db.session.commit()
@@ -225,8 +221,7 @@ def confirm_payment(invoice_id):
 @app.get("/cashier")
 @login_required
 def cashier():
-    if current_user.role != UserRole.CASHIER:
-        abort(403)
+    require_role(UserRole.CASHIER)
     query = request.args.get("q", "").strip()
     history = billing.history(query).paginate(per_page=15, error_out=False)
     return render_template("billing/cashier.html", role="Thu ngân", history=history, query=query)
@@ -235,8 +230,7 @@ def cashier():
 @app.get("/cashier/invoices/<int:payment_id>")
 @login_required
 def receipt(payment_id):
-    if current_user.role != UserRole.CASHIER:
-        abort(403)
+    require_role(UserRole.CASHIER)
     payment = db.get_or_404(Payment, payment_id)
     invoice = Invoice.query.filter_by(payment_id=payment_id).first()
     member = db.session.get(Member, payment.member_code) if payment.member_code else None
@@ -248,9 +242,8 @@ def receipt(payment_id):
 @app.route("/member", methods=["GET", "POST"])
 @login_required
 def member_home():
-    if current_user.role != UserRole.MEMBER:
-        abort(403)
-    member = Member.query.filter_by(user_id=current_user.id).first_or_404()
+    require_role(UserRole.MEMBER)
+    member = dao.get_member_by_user(current_user.id, required=True)
     password_error = None
     if request.method == "POST":
         try:
@@ -265,7 +258,7 @@ def member_home():
             return redirect(url_for("member_home"))
 
     membership = billing.membership_info(member)
-    pending = Invoice.query.filter_by(pending_code=member.code).first()
+    pending = dao.get_pending_invoice(member.code)
     plans = dao.list_plans() if not pending else []
     return render_template("training/member.html", role="Hội viên", member=member,
                            membership=membership, pending=pending,
@@ -279,9 +272,8 @@ def member_home():
 @app.post("/member/plan")
 @login_required
 def register_plan():
-    if current_user.role != UserRole.MEMBER:
-        abort(403)
-    member = Member.query.filter_by(user_id=current_user.id).first_or_404()
+    require_role(UserRole.MEMBER)
+    member = dao.get_member_by_user(current_user.id, required=True)
     try:
         billing.create_invoice(member, request.form.get("plan", ""))
         db.session.commit()
@@ -298,9 +290,8 @@ def register_plan():
 @app.post("/member/trainer")
 @login_required
 def select_trainer():
-    if current_user.role != UserRole.MEMBER:
-        abort(403)
-    member = Member.query.filter_by(user_id=current_user.id).first_or_404()
+    require_role(UserRole.MEMBER)
+    member = dao.get_member_by_user(current_user.id, required=True)
     try:
         training.select_trainer(member, request.form.get("trainer_id", type=int))
         db.session.commit()
@@ -322,8 +313,7 @@ def select_trainer():
 @app.route("/trainer/workouts/<int:workout_id>/edit", methods=["GET", "POST"])
 @login_required
 def trainer_home(workout_id=None):
-    if current_user.role != UserRole.TRAINER:
-        abort(403)
+    require_role(UserRole.TRAINER)
     editing = None
     if workout_id is not None:
         editing = training.editable_workout(current_user, workout_id)
@@ -348,8 +338,8 @@ def trainer_home(workout_id=None):
             db.session.rollback()
             flash("Dữ liệu đã thay đổi. Vui lòng kiểm tra lại lịch tập.", "danger")
 
-    members = Member.query.filter_by(trainer_id=current_user.id).order_by(Member.name).all()
-    exercises = Exercise.query.filter_by(status="Đang sử dụng").order_by(Exercise.code).all()
+    members = dao.list_members(current_user.id)
+    exercises = dao.list_exercises(active_only=True)
     return render_template("training/trainer.html", role="Huấn luyện viên", members=members,
                            exercises=exercises, editing=editing,
                            editing_member=next((m for m in members if editing and m.code == editing.member_code), None),
@@ -361,8 +351,7 @@ def trainer_home(workout_id=None):
 @app.post("/trainer/workouts/<int:workout_id>/cancel")
 @login_required
 def cancel_workout(workout_id):
-    if current_user.role != UserRole.TRAINER:
-        abort(403)
+    require_role(UserRole.TRAINER)
     try:
         training.cancel_workout(current_user, workout_id)
         db.session.commit()

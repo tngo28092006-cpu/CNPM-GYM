@@ -5,10 +5,8 @@ from datetime import date
 import click
 from flask.cli import with_appcontext
 
-from GymApp import ROOT, db
-from GymApp.dao import expiry, today_vn
+from GymApp import ROOT, db, utils
 from GymApp.models import Invoice, Member, Payment, Plan, User, UserRole, init_db
-from GymApp.services.admin import money
 
 MEMBERS = ROOT / "GymApp/data/member.json"
 
@@ -56,7 +54,7 @@ def create_demo_members(update_accounts=False):
 
 # Doanh thu mẫu cho các tài khoản trong member.json
 def create_demo_revenue():
-    today = today_vn()
+    today = utils.today_vn()
     plans = {plan.months: plan for plan in Plan.query.all()}
     count = total = 0
     for item in json.loads(MEMBERS.read_text(encoding="utf-8")):
@@ -89,7 +87,7 @@ def create_demo_revenue():
             payment = Payment(member_code=code, amount=plan.price, paid_on=paid_on)
             db.session.add(payment)
             db.session.flush()
-            end = expiry(paid_on, plan.months, end)
+            end = utils.expiry(paid_on, plan.months, end)
             db.session.add(Invoice(member_code=code, member_name=member.name,
                                    plan_name=plan.name, months=plan.months, amount=plan.price,
                                    created=paid_on, payment_id=payment.id,
@@ -98,7 +96,7 @@ def create_demo_revenue():
             count += 1
             total += plan.price
     db.session.commit()
-    click.echo(f"Đã thêm {count} hóa đơn mẫu, tổng {money(total)}.")
+    click.echo(f"Đã thêm {count} hóa đơn mẫu, tổng {utils.money(total)}.")
 
 
 @click.command("seed-demo")
