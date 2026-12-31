@@ -1,0 +1,42 @@
+{# Thông báo dùng chung #}
+{% set messages = get_flashed_messages(with_categories=true) %}
+{% if error|default(none) %}
+    {% set messages = messages + [('danger', error)] %}
+{% endif %}
+{% if messages %}
+    {% set kinds = {
+        'success': ('Thành công!', 'check-lg'),
+        'danger': ('Có lỗi xảy ra', 'x-lg'),
+        'warning': ('Cảnh báo', 'exclamation-lg'),
+        'info': ('Thông báo', 'info-lg')
+    } %}
+    {% set categories = messages|map(attribute=0)|unique|list %}
+    {% set kind = categories[0] if categories|length == 1 and categories[0] in kinds else 'info' %}
+    <div class="modal fade" id="notification" tabindex="-1"
+         aria-labelledby="notification-title" aria-describedby="notification-messages">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content text-center">
+                <div class="modal-header border-0 flex-column gap-3">
+                    <span class="notification-icon rounded-circle bg-{{ kind }}-subtle text-{{ kind }}-emphasis" aria-hidden="true">
+                        <i class="bi bi-{{ kinds[kind][1] }}"></i>
+                    </span>
+                    <h2 class="fs-4 fw-bold mb-0" id="notification-title">{{ kinds[kind][0] }}</h2>
+                </div>
+                <div class="modal-body d-grid gap-3 fs-6 text-body-secondary" id="notification-messages">
+                    {% for category, message in messages %}
+                        <p class="mb-0">
+                            {% if categories|length > 1 %}
+                                {% set item_kind = category if category in kinds else 'info' %}
+                                <span class="d-block fw-semibold small text-{{ item_kind }}-emphasis">{{ kinds[item_kind][0] }}</span>
+                            {% endif %}
+                            {{ message }}
+                        </p>
+                    {% endfor %}
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-primary w-100 m-0" data-bs-dismiss="modal">Đóng</button>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endif %}

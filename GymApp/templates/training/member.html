@@ -33,7 +33,7 @@
                     </div>
                     <div class="col-6 col-sm-4">
                         <small class="d-block text-secondary">Thời gian còn lại</small>
-                        <strong class="d-block fs-5 text-primary">{{ (membership.end - today_vn()).days if membership.active else 0 }} ngày</strong>
+                        <strong class="d-block fs-5 text-primary">{{ (membership.end - today).days if membership.active else 0 }} ngày</strong>
                     </div>
                 </div>
                 {% if membership.queued %}
@@ -88,7 +88,7 @@
                 <small class="mt-2">Vui lòng thanh toán tại quầy lễ tân.</small>
                 <div class="mt-3">{{ cancel_invoice_dialog(pending) }}</div>
             {% else %}
-                {% set has_plan = membership.coverage_end > today_vn() and member.months > 0 %}
+                {% set has_plan = membership.coverage_end > today and member.months > 0 %}
                 <h2 class="panel-title">
                     <i class="bi bi-credit-card"></i>
                     <label for="plan">{{ 'Gia hạn gói tập' if has_plan else 'Đăng ký gói tập' }}</label>

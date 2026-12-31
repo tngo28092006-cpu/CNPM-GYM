@@ -35,15 +35,24 @@
         <tbody>
             {% for row in rows %}
                 <tr>
-                    {% for value in row %}<td>{% if headers[section][loop.index0] == "Trạng thái" %}<span class="badge rounded-pill status {{ 'inactive' if value in ('Hết hạn','Ngừng sử dụng') }}">{{ value }}</span>{% else %}{{ value }}{% endif %}</td>{% endfor %}
-                        <td class="actions">
-                            <button class="btn btn-outline-primary btn-sm"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#update{{ loop.index }}">{{ 'Sửa giá' if section == 'plans' else 'Sửa' }}</button>
-                            {% if section != "plans" %}<button class="btn btn-outline-danger btn-sm"
-                                                               data-bs-toggle="modal"
-                                                               data-bs-target="#delete{{ loop.index }}">Xóa</button>{% endif %}
-                        </td>
+                    <td>{{ row.code }}</td>
+                    <td>{{ row.name }}</td>
+                    {% if section == "plans" %}
+                        <td>{{ row.months }} tháng</td>
+                        <td>{{ row.price|money }}</td>
+                    {% else %}
+                        <td>{{ row.muscle }}</td>
+                        <td>{{ row.equipment }}</td>
+                        <td><span class="badge rounded-pill status {{ 'inactive' if row.status == 'Ngừng sử dụng' }}">{{ row.status }}</span></td>
+                    {% endif %}
+                    <td class="actions">
+                        <button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal"
+                                data-bs-target="#update{{ loop.index }}">{{ 'Sửa giá' if section == 'plans' else 'Sửa' }}</button>
+                        {% if section == "moves" %}
+                            <button class="btn btn-outline-danger btn-sm" data-bs-toggle="modal"
+                                    data-bs-target="#delete{{ loop.index }}">Xóa</button>
+                        {% endif %}
+                    </td>
                 </tr>
             {% else %}
                 <tr>

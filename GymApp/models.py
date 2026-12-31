@@ -165,7 +165,8 @@ class WorkoutExercise(db.Model):
 def init_catalog():
     if db.session.get(TrainingRule, 1) is None:
         db.session.add(TrainingRule(id=1, max_days=7))
-    if not Plan.query.first() and not Exercise.query.first():
+    existing_months = set(db.session.scalars(db.select(Plan.months)))
+    if not existing_months and not Exercise.query.first():
         exercises = [
             ("Squat", "Chân, mông", "Thanh tạ"), ("Bench Press", "Ngực", "Ghế tập, thanh tạ"),
             ("Lunge", "Chân, mông", "Tạ đơn"), ("Lat Pulldown", "Lưng", "Máy kéo cáp"),
@@ -179,7 +180,7 @@ def init_catalog():
         ("Cơ bản", 1, 500000), ("Tiêu chuẩn", 3, 1200000),
         ("Nâng cao", 6, 2000000), ("Cả năm", 12, 3500000)
     ], 1):
-        if not Plan.query.filter_by(months=months).first():
+        if months not in existing_months:
             db.session.add(Plan(code=f"GT_{i:02}", name=name, months=months, price=price))
     db.session.commit()
 

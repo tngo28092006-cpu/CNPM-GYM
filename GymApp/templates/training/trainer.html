@@ -38,8 +38,8 @@
                         {% endif %}
                     </label>
                     <label class="col-md-4">{{ 'Ngày tập' if editing else 'Ngày tập / tuần' }}
-                        <input type="date" class="form-control mt-1" name="day" id="workout-day" min="{{ today_vn() }}"
-                               value="{{ request.form.get('day', editing.day if editing else today_vn()) }}" required>
+                        <input type="date" class="form-control mt-1" name="day" id="workout-day" min="{{ today }}"
+                               value="{{ request.form.get('day', editing.day if editing else today) }}" required>
                     </label>
                 </div>
                 {% if not editing %}

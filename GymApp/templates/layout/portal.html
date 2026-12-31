@@ -26,7 +26,7 @@
                 <h1>{{ label }}</h1>
                 <span id="subtitle" class="text-body-secondary">{{ subtitle }}</span>
             </div>
-            <span id="today"><i class="bi bi-calendar3" aria-hidden="true"></i>{{ today_vn().strftime('%d/%m/%Y') }}</span>
+            <span id="today"><i class="bi bi-calendar3" aria-hidden="true"></i>{{ today.strftime('%d/%m/%Y') }}</span>
         </div>
         <div id="content" tabindex="-1">
             {% block content %}{% endblock %}

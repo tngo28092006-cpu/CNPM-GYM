@@ -9,7 +9,6 @@ from GymApp.services.mail import send_registration
 from GymApp.models import Invoice, TrainingRule, UserRole, init_db
 
 app = create_app()
-app.jinja_env.globals["today_vn"] = utils.today_vn
 app.add_template_filter(utils.money, "money")
 login.user_loader(dao.get_user_by_id)
 app.cli.add_command(seed_demo)
@@ -22,6 +21,11 @@ HOME = {
     UserRole.CASHIER: "cashier",
     UserRole.MEMBER: "member_home",
 }
+
+
+@app.context_processor
+def common_attributes():
+    return {"today": utils.today_vn()}
 
 
 def require_role(role):
@@ -95,8 +99,7 @@ def register_view():
             registration_notice(member, bool(plan_code))
             return redirect(url_for("login_view"))
 
-    return render_template("auth/register.html", error=error, today=utils.today_vn(),
-                           plans=dao.list_plans()), 400 if error else 200
+    return render_template("auth/register.html", error=error, plans=dao.list_plans()), 400 if error else 200
 
 
 # Đăng xuất
@@ -164,15 +167,13 @@ def reception():
     found_member = None
     if request.method == "POST":
         action = request.form.get("action")
+        if action not in ("register", "lookup", "renew"):
+            abort(400)
         try:
-            if action == "register":
-                member = billing.register_member(request.form)
-            elif action in ("lookup", "renew"):
+            if action in ("lookup", "renew"):
                 found_member = billing.find_member(request.form.get("member", ""))
-                member = found_member
-            else:
-                abort(400)
-            if action != "lookup":
+            if action in ("register", "renew"):
+                member = billing.register_member(request.form) if action == "register" else found_member
                 invoice = billing.create_invoice(member, request.form.get("plan", ""))
                 db.session.commit()
                 flash(f"Đã lập phiếu cho {invoice.member_name} ({invoice.member_code}).", "success")
@@ -186,7 +187,7 @@ def reception():
             db.session.rollback()
             flash("Trùng thông tin hội viên hoặc đã có phiếu đang chờ.", "danger")
 
-    return render_template("billing/reception.html", role="Lễ tân", today=utils.today_vn(),
+    return render_template("billing/reception.html", role="Lễ tân",
                            plans=dao.list_plans(), found_member=found_member,
                            pending=dao.list_pending_invoices())
 
@@ -345,13 +346,13 @@ def trainer_home(workout_id=None):
             flash("Dữ liệu đã thay đổi. Vui lòng kiểm tra lại lịch tập.", "danger")
 
     members = dao.list_members(current_user.id)
-    exercises = dao.list_exercises(active_only=True)
+    exercises = dao.exercise_query(status="Đang sử dụng").all()
     return render_template("training/trainer.html", role="Huấn luyện viên", members=members,
                            exercises=exercises, editing=editing,
                            editing_member=next((m for m in members if editing and m.code == editing.member_code), None),
-                           assigned_codes={member.code for member in members},
                            workouts=training.schedule(current_user),
-                           limit=TrainingRule.weekly_limit(), account_name=training.trainer_name(current_user.email)), 400 if request.method == "POST" else 200
+                           limit=TrainingRule.weekly_limit(),
+                           account_name=training.trainer_name(current_user.email)), 400 if request.method == "POST" else 200
 
 
 @app.post("/trainer/workouts/<int:workout_id>/cancel")

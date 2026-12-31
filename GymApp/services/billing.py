@@ -32,11 +32,7 @@ def register_member(form):
     db.session.add(user)
     db.session.flush()
 
-    number = user.id
-    codes = set(db.session.scalars(db.select(Member.code)))
-    while f"HV_{number:03}" in codes:
-        number += 1
-    member = Member(code=f"HV_{number:03}", name=name, phone=phone,
+    member = Member(code=dao.next_member_code(user.id), name=name, phone=phone,
                     months=0, registered=utils.today_vn(), gender=gender, birth_year=year, user=user)
     db.session.add(member)
     db.session.flush()
@@ -56,24 +52,14 @@ def find_member(key):
     return member
 
 
-# Hóa đơn đã thu, theo thứ tự ngày hết hạn
-def paid_bills(member, lock=False):
-    rows = (Invoice.query.filter(Invoice.member_code == member.code, Invoice.paid_on.is_not(None),
-                                 Invoice.valid_until.is_not(None))
-            .order_by(Invoice.valid_until, Invoice.id))
-    if lock:
-        rows = rows.populate_existing().with_for_update()
-    return rows.all()
-
-
 # Gói đang sử dụng và các gói đã thanh toán nhưng chưa bắt đầu
 def membership_info(member):
     today = utils.today_vn()
-    bills = paid_bills(member)
+    bills = (dao.paid_invoices(member.code).with_entities(Invoice.months, Invoice.valid_until)
+             .order_by(Invoice.valid_until, Invoice.id))
     periods = [
-        dict(months=bill.months, start=bill.valid_until - timedelta(days=bill.months * 30),
-             end=bill.valid_until)
-        for bill in bills
+        dict(months=months, start=end - timedelta(days=months * utils.DAYS_PER_MONTH), end=end)
+        for months, end in bills
     ]
     queued = [period for period in periods if period["start"] > today]
     current = next((period for period in reversed(periods)
@@ -146,9 +132,8 @@ def confirm_payment(invoice_id, receptionist):
     if invoice.amount < 0 or invoice.months <= 0:
         raise ValueError("Thông tin số tiền hoặc thời hạn phiếu không hợp lệ.")
     today = utils.today_vn()
-    bills = paid_bills(member, lock=True)
     # Gói gia hạn nối tiếp thời hạn đã mua, không phân biệt gói cao hay thấp hơn.
-    previous_end = bills[-1].valid_until if bills else utils.expiry(member.registered, member.months)
+    previous_end = dao.membership_end(member, lock=True)
     end = utils.expiry(today, invoice.months, previous_end)
 
     # Chỉ ghi nhận nếu phiếu vẫn đang chờ.

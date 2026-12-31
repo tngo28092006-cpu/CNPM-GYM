@@ -18,25 +18,15 @@ HEADERS = {
 }
 
 
-# Danh mục
-def records(section):
-    if section == "moves":
-        return [[e.code, e.name, e.muscle, e.equipment, e.status]
-                for e in dao.list_exercises()]
-    if section == "plans":
-        return [[p.code, p.name, f"{p.months} tháng", utils.money(p.price)]
-                for p in dao.list_plans()]
-
-
 # Trang quản trị
 def admin_page():
     section = request.args.get("section", "stats")
     if section not in SECTIONS:
         abort(404)
-    today = utils.today_vn()
     context = dict(section=section, sections=SECTIONS, headers=HEADERS)
 
     if section == "stats":
+        today = utils.today_vn()
         try:
             month = int(request.args.get("month", today.month))
         except ValueError:
@@ -49,18 +39,22 @@ def admin_page():
     if section == "rules":
         return render_template("admin/index.html", **context, max_days=TrainingRule.weekly_limit())
 
-    rows = records(section)
-    columns = (2, 4) if section == "moves" else (2,)
-    filters = {i: sorted({row[i] for row in rows}) for i in columns}
     query = request.args.get("q", "").strip()
-    params = {f"f{i}": request.args.get(f"f{i}", "") for i in columns}
-    rows = [row for row in rows if query.casefold() in " ".join(row).casefold()
-            and all(params[f"f{i}"] in ("", row[i]) for i in columns)]
-    pages = max(1, (len(rows) + 7) // 8)
+    params = {"f2": request.args.get("f2", "")}
+    if section == "moves":
+        params["f4"] = request.args.get("f4", "")
+        filters = {2: dao.filter_values(Exercise.muscle), 4: dao.filter_values(Exercise.status)}
+        rows = dao.exercise_query(query, params["f2"], params["f4"])
+    else:
+        filters = {2: [f"{m} tháng" for m in dao.filter_values(Plan.months) if m >= 0]}
+        rows = dao.plan_query(query, params["f2"])
+
+    per_page = 8
+    pages = max(1, (rows.order_by(None).count() + per_page - 1) // per_page)
     page = min(pages, max(1, request.args.get("page", 1, type=int)))
-    return render_template("admin/index.html", **context, rows=rows[(page-1)*8:page*8],
-                           filters=filters, query=query,
-                           page=page, pages=pages, params=params)
+    items = rows.offset((page - 1) * per_page).limit(per_page).all()
+    return render_template("admin/index.html", **context, rows=items, filters=filters,
+                           query=query, page=page, pages=pages, params=params)
 
 
 def text(form, key, limit=80):

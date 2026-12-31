@@ -2,7 +2,7 @@ import json
 from datetime import date, timedelta
 
 from GymApp import ROOT, dao, db, utils
-from GymApp.models import Exercise, Member, User, UserRole, Workout, WorkoutExercise
+from GymApp.models import Member, User, UserRole, Workout, WorkoutExercise
 
 
 # Tên hiển thị của HLV
@@ -14,7 +14,7 @@ TRAINER_NAMES = {
 
 
 def trainer_name(email):
-    return TRAINER_NAMES.get(email) or email.split("@")[0]
+    return (TRAINER_NAMES.get(email) or email.split("@")[0])[:80]
 
 
 # Chọn HLV cá nhân
@@ -26,13 +26,18 @@ def trainers():
 
 def select_trainer(member, trainer_id):
     if trainer_id == 0:
-        member.trainer_id = None
-        return
-    if not trainer_id or not 1 <= trainer_id <= 2147483647:
-        raise ValueError("Vui lòng chọn huấn luyện viên hợp lệ.")
-    if not User.query.filter_by(id=trainer_id, role=UserRole.TRAINER).first():
-        raise ValueError("Vui lòng chọn huấn luyện viên hợp lệ.")
+        trainer_id, name = None, "Chờ phân công"
+    else:
+        trainer = db.session.get(User, trainer_id) if trainer_id and 1 <= trainer_id <= 2147483647 else None
+        if not trainer or trainer.role != UserRole.TRAINER:
+            raise ValueError("Vui lòng chọn huấn luyện viên hợp lệ.")
+        name = trainer_name(trainer.email)
+
+    # Bàn giao các buổi chưa tập cùng lúc với việc đổi HLV, giữ nguyên lịch sử.
+    db.session.refresh(member, with_for_update=True)
     member.trainer_id = trainer_id
+    Workout.query.filter(Workout.member_code == member.code, Workout.day >= utils.today_vn(),
+                         Workout.status == "Đã lên lịch").update({"trainer_id": trainer_id, "trainer": name})
 
 
 # Bài tập, số hiệp và số lần mỗi hiệp
@@ -42,15 +47,14 @@ def workout_items(form):
     reps = form.getlist("reps")
     if not codes or len(codes) != len(sets) or len(codes) != len(reps):
         raise ValueError("Nhập đầy đủ bài tập, số hiệp và số lần.")
+    if dao.active_exercise_codes(codes) != set(codes):
+        raise ValueError("Bài tập không tồn tại hoặc đã ngừng sử dụng.")
     items = []
     for code, count, repeat in zip(codes, sets, reps):
-        exercise = db.session.get(Exercise, code)
-        if not exercise or exercise.status != "Đang sử dụng":
-            raise ValueError("Bài tập không tồn tại hoặc đã ngừng sử dụng.")
         if not all(n.isdecimal() and len(n) <= 10 and 0 < int(n) <= 2147483647
                    for n in (count, repeat)):
             raise ValueError("Số hiệp và số lần phải là số nguyên dương hợp lệ.")
-        items.append((exercise.code, int(count), int(repeat)))
+        items.append((code, int(count), int(repeat)))
     return items
 
 
@@ -73,7 +77,7 @@ def assigned_member(trainer, code):
     member = (Member.query.filter_by(code=code, trainer_id=trainer.id)
               .populate_existing().with_for_update().first())
     if not member:
-        raise ValueError("Chỉ được lập hoặc sửa lịch cho hội viên đã chọn bạn.")
+        raise ValueError("Chỉ được quản lý lịch của hội viên đang phụ trách.")
     return member
 
 
@@ -90,9 +94,10 @@ def validate_schedule(trainer, member, days, items, exclude_id=None):
                 .filter(Workout.day.in_(days), Workout.status != "Đã hủy"))
     if exclude_id is not None:
         existing = existing.filter(Workout.id != exclude_id)
-    for workout in existing.with_for_update().all():
+    planned = sorted(items)
+    for workout in existing.options(db.selectinload(Workout.items)).with_for_update().all():
         existing_items = [(item.exercise_code, item.sets, item.reps) for item in workout.items]
-        if sorted(existing_items) == sorted(items):
+        if sorted(existing_items) == planned:
             raise ValueError("Lịch tập này đã được lưu cho hội viên trong ngày đã chọn.")
 
 
@@ -107,27 +112,33 @@ def create_workout(trainer, form):
     days = workout_days(form)
     items = workout_items(form)
     validate_schedule(trainer, member, days, items)
-    name = trainer_name(trainer.email)[:80]
+    name = trainer_name(trainer.email)
     for day in days:
         db.session.add(Workout(member_code=member.code, trainer=name, trainer_id=trainer.id,
                                day=day, status="Đã lên lịch", items=new_items(items)))
     return len(days)
 
 
-# Chỉ sửa lịch còn hiệu lực, do chính HLV lập cho hội viên đang phụ trách.
+# HLV hiện tại quản lý cả các buổi được bàn giao.
 def editable_workout(trainer, workout_id):
-    return (Workout.query.join(Member, Member.code == Workout.member_code)
+    return (Workout.query.join(Member)
             .filter(Workout.id == workout_id, Workout.trainer_id == trainer.id,
                     Member.trainer_id == trainer.id, Workout.status == "Đã lên lịch",
                     Workout.day >= utils.today_vn()).first())
 
 
-def edit_workout(trainer, workout, form):
+def lock_workout(trainer, workout):
+    # Khóa hội viên trước rồi kiểm tra lại lịch, kể cả khi vừa đổi HLV.
     member = assigned_member(trainer, workout.member_code)
-    workout = (Workout.query.filter_by(id=workout.id, trainer_id=trainer.id)
+    workout = (Workout.query.filter_by(id=workout.id, member_code=member.code, trainer_id=trainer.id)
                .populate_existing().with_for_update().first())
     if not workout or workout.day < utils.today_vn() or workout.status != "Đã lên lịch":
-        raise ValueError("Không tìm thấy lịch tập có thể sửa.")
+        raise ValueError("Không thể thay đổi lịch tập này.")
+    return member, workout
+
+
+def edit_workout(trainer, workout, form):
+    member, workout = lock_workout(trainer, workout)
     if form.get("member_code", member.code) != member.code:
         raise ValueError("Không được đổi hội viên của lịch đã lập.")
     if form.getlist("weekdays"):
@@ -139,11 +150,11 @@ def edit_workout(trainer, workout, form):
     workout.items = new_items(items)
 
 
-# Hủy lịch chưa qua do chính HLV lập
 def cancel_workout(trainer, workout_id):
-    workout = Workout.query.filter_by(id=workout_id, trainer_id=trainer.id).with_for_update().first()
-    if not workout or workout.status != "Đã lên lịch" or workout.day < utils.today_vn():
+    workout = editable_workout(trainer, workout_id)
+    if not workout:
         raise ValueError("Không tìm thấy lịch tập có thể hủy.")
+    _, workout = lock_workout(trainer, workout)
     workout.status = "Đã hủy"
 
 
@@ -152,7 +163,7 @@ def schedule(user, member_code=None):
     rows = (db.session.query(Workout, Member.name).join(Member)
             .options(db.selectinload(Workout.items)))
     if user.role == UserRole.TRAINER:
-        rows = rows.filter(Workout.trainer_id == user.id)
+        rows = rows.filter(Workout.trainer_id == user.id, Member.trainer_id == user.id)
     else:
         rows = rows.filter(Workout.member_code == member_code)
     return rows.order_by(Workout.day < utils.today_vn(), Workout.day, Workout.id).all()

@@ -18,38 +18,37 @@ def seed_demo():
     trainers = {u.email: u.id for u in User.query.filter_by(role=UserRole.TRAINER)}
     plans = {plan.months: plan for plan in Plan.query.all()}
     today = utils.today_vn()
-    created = count = total = 0
+    years = {day[:4] for item in members for day in [item["registered"], *item.get("renewals", [])]}
+    click.echo(f"Dữ liệu mẫu năm {', '.join(sorted(years))}.")
+    created = pending = count = total = 0
 
     for item in members:
         code, email, phone = item["code"], item["email"], item["phone"]
         member = Member.query.filter_by(code=code).with_for_update().first()
-        # Không ghi đè hồ sơ hoặc mật khẩu đã có.
-        if not (member and member.user and member.user.role == UserRole.MEMBER
+        # Chỉ tạo phiếu cho hồ sơ mới, không khôi phục phiếu đã hủy.
+        if (member and member.user and member.user.role == UserRole.MEMBER
                 and member.user.email == email and member.user.phone == phone and member.phone == phone):
-            existing = User.query.filter((User.email == email) | (User.phone == phone)).first()
-            if existing or member or Member.query.filter_by(phone=phone).first():
-                raise click.ClickException(f"{code} bị trùng mã, email hoặc số điện thoại. Không ghi đè dữ liệu.")
-
-            user = User(email=email, phone=phone, role=UserRole.MEMBER)
-            user.set_password(item["password"])
-            member = Member(code=code, name=item["name"], phone=phone,
-                            registered=date.fromisoformat(item["registered"]), months=0, user=user,
-                            gender=item["gender"], birth_year=item["birth_year"], trainer_id=trainers.get(item["trainer"]))
-            db.session.add(member)
-            created += 1
-
-        if member.name != item["name"] or member.months or Invoice.query.filter_by(member_code=code).first():
             continue
+        if (member or User.query.filter((User.email == email) | (User.phone == phone)).first()
+                or Member.query.filter_by(phone=phone).first()):
+            raise click.ClickException(f"{code} bị trùng mã, email hoặc số điện thoại. Không ghi đè dữ liệu.")
 
         plan = plans.get(item["months"])
         start = date.fromisoformat(item["registered"])
         if not plan or start > today:
             raise click.ClickException(f"Kiểm tra gói và ngày đăng ký của {code}.")
-        member.registered = start
+        user = User(email=email, phone=phone, role=UserRole.MEMBER)
+        user.set_password(item["password"])
+        member = Member(code=code, name=item["name"], phone=phone, registered=start, user=user,
+                        gender=item["gender"], birth_year=item["birth_year"], trainer_id=trainers.get(item["trainer"]),
+                        months=plan.months if item["paid"] else 0)
+        db.session.add(member)
+        created += 1
         if not item["paid"]:
             db.session.add(Invoice(member_code=code, member_name=member.name,
                                    pending_code=code, created=start, plan_name=plan.name,
                                    months=plan.months, amount=plan.price))
+            pending += 1
             continue
 
         end = None
@@ -62,9 +61,8 @@ def seed_demo():
                                    plan_name=plan.name, months=plan.months, amount=plan.price,
                                    created=paid_on, paid_on=paid_on,
                                    confirmed_by=Invoice.DEMO, valid_until=end))
-            member.months = plan.months
             count += 1
             total += plan.price
 
     db.session.commit()
-    click.echo(f"Đã thêm {created} hội viên và {count} hóa đơn mẫu, tổng {utils.money(total)}.")
+    click.echo(f"Đã thêm {created} hội viên, {pending} phiếu chờ và {count} hóa đơn mẫu, tổng {utils.money(total)}.")

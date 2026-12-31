@@ -1,50 +1,37 @@
 {# Thêm, sửa, xóa #}
 {% set verbs = {"create": "Thêm", "update": "Sửa", "delete": "Xóa"} %}
-    {% set save_url = url_for("manage", section=section) %}
+{% set save_url = url_for("manage", section=section) %}
 
 {% macro editor(action, row, number) %}
-    <div tabindex="-1"
-         id="{{ action }}{{ number }}"
-         aria-labelledby="title-{{ action }}{{ number }}"
-         class="modal editor">
+    {% set dialog_id = action ~ number %}
+    <div class="modal editor" id="{{ dialog_id }}" tabindex="-1" aria-labelledby="title-{{ dialog_id }}">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-            <form class="modal-content"
-                  method="post"
-                  action="{{ save_url }}">
-                <h2 id="title-{{ action }}{{ number }}"
-                    class="modal-header fs-5">{{ verbs[action] }} {{ label|lower }}</h2>
+            <form class="modal-content" method="post" action="{{ save_url }}">
+                <h2 id="title-{{ dialog_id }}" class="modal-header fs-5">{{ verbs[action] }} {{ label|lower }}</h2>
                 <div class="modal-body">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="action" value="{{ action }}">
+                    {% if action == "delete" or section == "plans" %}
+                        <input type="hidden" name="code" value="{{ row.code }}">
+                    {% endif %}
                     {% if action == "delete" %}
-                        <input type="hidden" name="code" value="{{ row[0] }}">
-                        <p>Bạn chắc chắn muốn xóa bài tập {{ row[1] }}?</p>
+                        <p>Bạn chắc chắn muốn xóa bài tập {{ row.name }}?</p>
                     {% elif section == "plans" %}
-                        <input type="hidden" name="code" value="{{ row[0] }}">
-                        <label>
-                            Giá (VNĐ)<input class="form-control"
-                                            type="number"
-                                            min="1"
-                                            name="price"
-                                            value="{{ row[3].split()[0]|replace('.', '') }}"
-                                            required>
+                        <label>Giá (VNĐ)
+                            <input class="form-control" type="number" min="1" name="price" value="{{ row.price }}" required>
                         </label>
                     {% else %}
-                        {% set keys = ["code","name","group","equipment","status"] %}
-                        {% for field in keys %}
+                        {% for field in ["code", "name", "muscle", "equipment", "status"] %}
                             <label>{{ headers[section][loop.index0] }}
                                 {% if field == "status" %}
                                     <select class="form-select" name="status">
                                         {% for state in ['Đang sử dụng','Ngừng sử dụng'] %}
-                                            <option {% if row and row[4] == state %}selected{% endif %}>{{ state }}</option>
+                                            <option {% if row and row.status == state %}selected{% endif %}>{{ state }}</option>
                                         {% endfor %}
                                     </select>
                                 {% else %}
-                                    <input class="form-control"
-                                           name="{{ field }}"
-                                           value="{{ row[loop.index0] if row else '' }}"
-                                           maxlength="{{ 32 if field == 'code' else 80 }}"
-                                           required
+                                    <input class="form-control" name="{{ 'group' if field == 'muscle' else field }}"
+                                           value="{{ row[field] if row else '' }}" required maxlength="{{ 32 if field == 'code' else 80 }}"
                                            {% if row and field == 'code' %}readonly{% endif %}>
                                 {% endif %}
                             </label>
@@ -53,14 +40,17 @@
                     <p class="alert alert-danger mt-2 mb-0" role="alert"></p>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-danger" data-bs-dismiss="modal">Hủy</button><button class="btn {{ 'btn-danger' if action == 'delete' else 'btn-primary' }} save">{{ 'Xóa'  if action == 'delete' else 'Lưu' }}</button>
+                    <button type="button" class="btn btn-outline-danger" data-bs-dismiss="modal">Hủy</button>
+                    <button class="btn {{ 'btn-danger' if action == 'delete' else 'btn-primary' }} save">
+                        {{ 'Xóa' if action == 'delete' else 'Lưu' }}
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 {% endmacro %}
-{% if section != "plans" %}{{ editor('create', [], '') }}{% endif %}
+{% if section == "moves" %}{{ editor('create', none, '') }}{% endif %}
 {% for row in rows %}
     {{ editor('update', row, loop.index) }}
-    {% if section != "plans" %}{{ editor('delete', row, loop.index) }}{% endif %}
+    {% if section == "moves" %}{{ editor('delete', row, loop.index) }}{% endif %}
 {% endfor %}
