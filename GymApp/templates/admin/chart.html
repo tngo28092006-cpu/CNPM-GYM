@@ -1,12 +1,13 @@
 {# Thống kê #}
-{% set period = "tháng %02d/%d"|format(month, year) %}
+{% set period = "tháng " ~ selected.strftime("%m/%y") %}
+{% set month = selected.month %}
 <form class="d-flex align-items-end flex-wrap gap-2 mb-4" method="get">
     <input type="hidden" name="section" value="stats">
     <div>
         <label for="month" class="form-label">Tháng thống kê</label>
         <select id="month" class="form-select" name="month">
-            {% for n in range(1, 13) %}
-                <option value="{{ n }}" {% if n == month %}selected{% endif %}>Tháng {{ n }}</option>
+            {% for key, day in periods.items() %}
+                <option value="{{ key }}" {% if day == selected %}selected{% endif %}>{{ day.strftime("%m/%y") }}</option>
             {% endfor %}
         </select>
     </div>
@@ -33,9 +34,9 @@
     {% for id, title in [("members", "Hội viên đăng ký theo tháng"), ("revenue", "Doanh thu theo tháng (triệu đồng)")] %}
         <div class="col-xl-6">
             <section class="card chart-card p-4">
-                <h2 class="panel-title mb-2">{{ title }}</h2>
+                <h2 class="panel-title mb-2">{{ title }} <small class="ms-auto">{{ selected.year }}</small></h2>
                 <div class="chart-plot">
-                    <canvas id="{{ id }}" role="img" aria-label="{{ title }} năm {{ year }}"></canvas>
+                    <canvas id="{{ id }}" role="img" aria-label="{{ title }} năm {{ selected.year }}"></canvas>
                 </div>
             </section>
         </div>

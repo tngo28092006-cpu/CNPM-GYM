@@ -132,22 +132,19 @@ def check_training_days(session, context):
             raise ValueError(f"Mỗi hội viên được tập tối đa {limit} ngày/tuần.")
 
 
-# Thống kê theo năm hiện tại, tháng trống bằng 0.
-def _monthly_totals(day, total, today):
+# Thống kê từ năm đầu có dữ liệu, luôn có năm trước để đối chiếu.
+def first_report_year(today):
+    dates = db.session.query(func.min(Member.registered)).union_all(db.session.query(func.min(Invoice.paid_on)))
+    return min([today.year - 1] + [day.year for day, in dates if day])
+
+
+def _monthly_totals(day, total, end):
     month = extract("month", day)
-    rows = db.session.query(month, total).filter(day.between(date(today.year, 1, 1), today)).group_by(month)
+    rows = db.session.query(month, total).filter(day.between(date(end.year, 1, 1), end)).group_by(month)
     values = [0] * 12
     for number, amount in rows:
         values[int(number) - 1] = int(amount)
     return values
-
-
-def stats_members_by_month(today):
-    return _monthly_totals(Member.registered, func.count(Member.code), today)
-
-
-def stats_revenue_by_month(today):
-    return _monthly_totals(Invoice.paid_on, func.sum(Invoice.amount), today)
 
 
 def count_active_members(today):
@@ -162,8 +159,9 @@ def count_active_members(today):
     ).scalar()
 
 
-def monthly_report(today):
+def monthly_report(today, year):
+    end = min(today, date(year, 12, 31))
     return dict(labels=[f"T{n}" for n in range(1, 13)],
-                registrations=stats_members_by_month(today),
-                revenue=stats_revenue_by_month(today),
+                registrations=_monthly_totals(Member.registered, func.count(Member.code), end),
+                revenue=_monthly_totals(Invoice.paid_on, func.sum(Invoice.amount), end),
                 active=count_active_members(today))

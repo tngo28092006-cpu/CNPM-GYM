@@ -1,3 +1,5 @@
+from datetime import date
+
 from flask import abort, render_template, request
 
 from GymApp import dao, db, utils
@@ -27,14 +29,17 @@ def admin_page():
 
     if section == "stats":
         today = utils.today_vn()
-        try:
-            month = int(request.args.get("month", today.month))
-        except ValueError:
+        periods = {f"{y}-{m:02}": date(y, m, 1)
+                   for y in range(today.year, dao.first_report_year(today) - 1, -1)
+                   for m in range(today.month if y == today.year else 12, 0, -1)}
+        key = request.args.get("month", today.strftime("%Y-%m"))
+        if key.isdecimal() and len(key) <= 2:  # Liên kết cũ chỉ có tháng.
+            key = f"{today.year}-{key.zfill(2)}"
+        if key not in periods:
             abort(400)
-        if not 1 <= month <= 12:
-            abort(400)
-        return render_template("admin/index.html", **context, year=today.year, month=month,
-                               report=dao.monthly_report(today))
+        selected = periods[key]
+        return render_template("admin/index.html", **context, periods=periods, selected=selected,
+                               report=dao.monthly_report(today, selected.year))
 
     if section == "rules":
         return render_template("admin/index.html", **context, max_days=TrainingRule.weekly_limit())
